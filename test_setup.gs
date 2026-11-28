@@ -6,7 +6,9 @@
  */
 function testMainSetup() {
   const result = validateConfiguration();
-  MaterialAppUi.showToast(result, { title: "UASEVD Test Result", timeout: 10000 });
+  // Gunakan SpreadsheetApp.toast() standar Google Apps Script
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.toast(result, "UASEVD Test Result").setTimeout(10000);
   return result;
 }
 
@@ -15,7 +17,8 @@ function testMainSetup() {
  */
 function testTelegramSetup() {
   const result = testTelegramConnection();
-  MaterialAppUi.showToast(result, { title: "Telegram Test", timeout: 8000 });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.toast(result, "Telegram Test").setTimeout(8000);
   return result;
 }
 
@@ -25,10 +28,11 @@ function testTelegramSetup() {
 function testWebLogin() {
   // Test cek login
   const result = loginCheck('admin', 'admin');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (result === 'success') {
-    MaterialAppUi.showToast('✅ Login berhasil: admin/admin', { title: "Web Login Test", timeout: 5000 });
+    ss.toast('✅ Login berhasil: admin/admin', "Web Login Test").setTimeout(5000);
   } else {
-    MaterialAppUi.showToast('❌ Login gagal', { title: "Web Login Test", timeout: 5000 });
+    ss.toast('❌ Login gagal', "Web Login Test").setTimeout(5000);
   }
   return result;
 }
@@ -39,7 +43,8 @@ function testWebLogin() {
 function testDashboardCreation() {
   // Jalankan inisialisasi project
   const result = initializeUASEVDProject();
-  MaterialAppUi.showToast(result.substring(0, 100), { title: "Dashboard Test", timeout: 8000 });
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.toast(result.substring(0, 80), "Dashboard Test").setTimeout(8000);
   return result;
 }
 
@@ -58,14 +63,12 @@ function testDataAnalysis() {
   ];
   
   const alerts = analyzeProductionData(testData);
-  MaterialAppUi.showToast(
-    "Data test berhasil! Ditemukan " + alerts.length + " alert(s)", 
-    { title: "Data Test", timeout: 8000 }
-  );
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  ss.toast("Data test berhasil! Ditemukan " + alerts.length + " alert(s)", "Data Test").setTimeout(8000);
   
   // Tampilkan pesan alert
   alerts.forEach(a => {
-    MaterialAppUi.showToast(a.msg, { title: a.tipe, timeout: 5000 });
+    ss.toast(a.msg, a.tipe).setTimeout(5000);
   });
   
   return "✅ Test data berhasil";
@@ -77,6 +80,8 @@ function testDataAnalysis() {
 function testTriggerAlertManual() {
   // Kirim alert test manual
   if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ss.toast("❌ Token dan Chat ID belum diisi!", "Test Manual").setTimeout(5000);
     return "❌ Token dan Chat ID belum diisi!";
   }
   
@@ -101,13 +106,64 @@ function testTriggerAlertManual() {
     const response = UrlFetchApp.fetch(url, options);
     const result = JSON.parse(response.getContentText());
     
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (result.ok) {
-      MaterialAppUi.showToast('✅ Alert manual terkirim ke Telegram!', { title: "Test Manual", timeout: 5000 });
+      ss.toast('✅ Alert manual terkirim ke Telegram!', "Test Manual").setTimeout(5000);
       return "✅ Alert manual terkirim ke Telegram";
     } else {
-      return "❌ Gagal kirim: " + (result.description || 'Unknown');
+      ss.toast("❌ Gagal kirim: " + (result.description || ''), "Test Manual").setTimeout(5000);
+      return "❌ Gagal kirim: " + (result.description || '');
     }
   } catch (e) {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    ss.toast("❌ Error: " + e.message, "Test Manual").setTimeout(5000);
     return "❌ Error: " + e.message;
+  }
+}
+
+/**
+ * Validasi konfigurasi
+ */
+function validateConfiguration() {
+  let status = "✅ CONFIGURATION CHECKLIST\n\n";
+  
+  status += "• Telegram Token: " + (CONFIG.telegramToken ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
+  status += "• Telegram Chat ID: " + (CONFIG.telegramChatId ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
+  status += "• Excel Files URLs: " + CONFIG.excelFiles.filter(f => f.url).length + "/" + CONFIG.excelFiles.length + " terisi\n";
+  status += "• Dashboard Sheet: " + SpreadsheetApp.getActiveSpreadsheet().getName() + "\n";
+  status += "• Province: " + CONFIG.provinceName + "\n";
+  status += "• Thresholds: " + JSON.stringify(CONFIG.alertThresholds) + "\n";
+  
+  const filled = CONFIG.telegramToken !== '' && CONFIG.telegramChatId !== '' && CONFIG.excelFiles.some(f => f.url);
+  
+  status += "\n" + (filled ? "🚀 Siap dijalankan!" : "⚠️ Lengkapi konfigurasi terlebih dahulu");
+  
+  // Fungsi toast sudah dideklarasikan di atas, jangan panggil MaterialAppUi
+  // SpreadsheetApp.getActiveSpreadsheet().toast(status, "UASEVD Config Status").setTimeout(10000);
+  
+  Logger.log(status);
+  return status;
+}
+
+/**
+ * Test koneksi Telegram
+ */
+function testTelegramConnection() {
+  if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
+    return "❌ Token dan Chat ID belum diisi!";
+  }
+  
+  const url = `https://api.telegram.org/bot${CONFIG.telegramToken}/getMe`;
+  try {
+    const response = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+    const result = JSON.parse(response.getContentText());
+    
+    if (result.ok && result.result.username) {
+      return `✅ Bot terverifikasi: @${result.result.username}\nSilakan kirim pesan ke bot untuk test Chat ID`;
+    } else {
+      return "❌ Bot tidak valid. Periksa token.";
+    }
+  } catch (e) {
+    return "❌ Error koneksi: " + e.message;
   }
 }
