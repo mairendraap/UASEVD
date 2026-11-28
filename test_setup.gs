@@ -2,13 +2,31 @@
 // Jalankan dari Google Apps Script Editor: Functions > testSetup
 
 /**
+ * Fungsi utilitas: Tampilkan toast (kompatibel dengan/null-safe)
+ * @param {string} message - Pesan yang akan ditampilkan
+ * @param {string} title - Judul toast
+ */
+function showToast(message, title) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) {
+    try {
+      ss.toast(message, title).setTimeout(10000);
+    } catch (e) {
+      // Spreadsheet mungkin tidak bisa menampilkan toast di konteks ini
+      Logger.log(title + ": " + message);
+    }
+  } else {
+    // Jika tidak ada spreadsheet terbuka, log ke console
+    Logger.log(title + ": " + message);
+  }
+}
+
+/**
  * Test utama konfigurasi lengkap (Login + Dashboard + Telegram)
  */
 function testMainSetup() {
   const result = validateConfiguration();
-  // Gunakan SpreadsheetApp.toast() standar Google Apps Script
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ss.toast(result, "UASEVD Test Result").setTimeout(10000);
+  showToast(result, "UASEVD Test Result");
   return result;
 }
 
@@ -17,8 +35,7 @@ function testMainSetup() {
  */
 function testTelegramSetup() {
   const result = testTelegramConnection();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ss.toast(result, "Telegram Test").setTimeout(8000);
+  showToast(result, "Telegram Test");
   return result;
 }
 
@@ -28,11 +45,10 @@ function testTelegramSetup() {
 function testWebLogin() {
   // Test cek login
   const result = loginCheck('admin', 'admin');
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
   if (result === 'success') {
-    ss.toast('✅ Login berhasil: admin/admin', "Web Login Test").setTimeout(5000);
+    showToast('✅ Login berhasil: admin/admin', "Web Login Test");
   } else {
-    ss.toast('❌ Login gagal', "Web Login Test").setTimeout(5000);
+    showToast('❌ Login gagal', "Web Login Test");
   }
   return result;
 }
@@ -43,8 +59,7 @@ function testWebLogin() {
 function testDashboardCreation() {
   // Jalankan inisialisasi project
   const result = initializeUASEVDProject();
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ss.toast(result.substring(0, 80), "Dashboard Test").setTimeout(8000);
+  showToast(result.substring(0, 80), "Dashboard Test");
   return result;
 }
 
@@ -63,12 +78,11 @@ function testDataAnalysis() {
   ];
   
   const alerts = analyzeProductionData(testData);
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  ss.toast("Data test berhasil! Ditemukan " + alerts.length + " alert(s)", "Data Test").setTimeout(8000);
+  showToast("Data test berhasil! Ditemukan " + alerts.length + " alert(s)", "Data Test");
   
   // Tampilkan pesan alert
   alerts.forEach(a => {
-    ss.toast(a.msg, a.tipe).setTimeout(5000);
+    showToast(a.msg, a.tipe);
   });
   
   return "✅ Test data berhasil";
@@ -80,8 +94,7 @@ function testDataAnalysis() {
 function testTriggerAlertManual() {
   // Kirim alert test manual
   if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    ss.toast("❌ Token dan Chat ID belum diisi!", "Test Manual").setTimeout(5000);
+    showToast("❌ Token dan Chat ID belum diisi!", "Test Manual");
     return "❌ Token dan Chat ID belum diisi!";
   }
   
@@ -106,17 +119,15 @@ function testTriggerAlertManual() {
     const response = UrlFetchApp.fetch(url, options);
     const result = JSON.parse(response.getContentText());
     
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (result.ok) {
-      ss.toast('✅ Alert manual terkirim ke Telegram!', "Test Manual").setTimeout(5000);
+      showToast('✅ Alert manual terkirim ke Telegram!', "Test Manual");
       return "✅ Alert manual terkirim ke Telegram";
     } else {
-      ss.toast("❌ Gagal kirim: " + (result.description || ''), "Test Manual").setTimeout(5000);
+      showToast("❌ Gagal kirim: " + (result.description || ''), "Test Manual");
       return "❌ Gagal kirim: " + (result.description || '');
     }
   } catch (e) {
-    const ss = SpreadsheetApp.getActiveSpreadsheet();
-    ss.toast("❌ Error: " + e.message, "Test Manual").setTimeout(5000);
+    showToast("❌ Error: " + e.message, "Test Manual");
     return "❌ Error: " + e.message;
   }
 }
@@ -142,16 +153,8 @@ function validateConfiguration() {
   
   status += "\n" + (filled ? "🚀 Siap dijalankan!" : "⚠️ Lengkapi konfigurasi terlebih dahulu");
   
-  // Gunakan Spreadsheet toast jika spreadsheet terbuka, jika tidak pakai Logger
-  if (ss) {
-    try {
-      ss.toast(status, "UASEVD Config Status").setTimeout(10000);
-    } catch (e) {
-      Logger.log(status);
-    }
-  } else {
-    Logger.log(status);
-  }
+  // Gunakan fungsi showToast yang sudah dibuat untuk kompatibilitas null-safe
+  showToast(status, "UASEVD Config Status");
   
   Logger.log(status);
   return status;
