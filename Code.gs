@@ -96,8 +96,9 @@ function doGet(e) {
     }
   } catch (error) {
     // Gunakan createHtmlOutput untuk kompatibilitas lebih baik
+    // (setStatusCode tidak tersedia di semua konteks, ditambahkan tanpa status code)
     const errorHtml = '<pre style="color:#d9534f; padding:20px; background:#f8d7da; border-radius:8; font-family: monospace;">Error: ' + error.message + '</pre>';
-    return HtmlService.createHtmlOutput(errorHtml).setStatusCode(500);
+    return HtmlService.createHtmlOutput(errorHtml);
   }
 }
 
