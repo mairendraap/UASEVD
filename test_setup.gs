@@ -130,7 +130,11 @@ function validateConfiguration() {
   status += "• Telegram Token: " + (CONFIG.telegramToken ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
   status += "• Telegram Chat ID: " + (CONFIG.telegramChatId ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
   status += "• Excel Files URLs: " + CONFIG.excelFiles.filter(f => f.url).length + "/" + CONFIG.excelFiles.length + " terisi\n";
-  status += "• Dashboard Sheet: " + SpreadsheetApp.getActiveSpreadsheet().getName() + "\n";
+  
+  // Cek spreadsheet - bisa null jika dijalankan dari editor tanpa spreadsheet terbuka
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetName = ss ? ss.getName() : "Belum terhubung ke spreadsheet";
+  status += "• Dashboard Sheet: " + sheetName + "\n";
   status += "• Province: " + CONFIG.provinceName + "\n";
   status += "• Thresholds: " + JSON.stringify(CONFIG.alertThresholds) + "\n";
   
@@ -138,8 +142,16 @@ function validateConfiguration() {
   
   status += "\n" + (filled ? "🚀 Siap dijalankan!" : "⚠️ Lengkapi konfigurasi terlebih dahulu");
   
-  // Fungsi toast sudah dideklarasikan di atas, jangan panggil MaterialAppUi
-  // SpreadsheetApp.getActiveSpreadsheet().toast(status, "UASEVD Config Status").setTimeout(10000);
+  // Gunakan Spreadsheet toast jika spreadsheet terbuka, jika tidak pakai Logger
+  if (ss) {
+    try {
+      ss.toast(status, "UASEVD Config Status").setTimeout(10000);
+    } catch (e) {
+      Logger.log(status);
+    }
+  } else {
+    Logger.log(status);
+  }
   
   Logger.log(status);
   return status;
