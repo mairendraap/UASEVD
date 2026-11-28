@@ -1,0 +1,10 @@
+dengan langkah-langkah sebagai berikut:
+1. Buatkan menu  login untuk mengatur hak akses pegawai,  buat username: Admin dan password:DinasPertanian2026 sebagai administrator(superuser) yang nantinya bisa menambahkan user dan hak ases  lainnya.
+2. Buatkan menu dashboard pada file excel ini dengan membuat grafik berdasarkan sebaran perwilayah kabupaten kota propinsi Jawa Timur berdasarkan data luas panen, produksi dan PVT, buatkan juga analisa clustering menggunakan metode K-Means clustering, yang dilengkapi dengan peta wilayah kabupaten kota propinsi Jawa Timur.
+3. Buatkan menu dalam aplikasi tersebut untuk melakukan forecasting dengan metode single smooting, lengkapi dengan garfik forecastingnya yang terdiri dari dua garis line yaitu garis line data aktualnya dan garis line grafik fitingnya serta line prediksi dan batas atas dan bawah forecastingnya.
+4. Buatkan menu laporan yang menyajikan laporan perbandingan kinerja hasil produksi pertanian Propinsi Jawa Timur setiap dua tahun (kedua tahun tersebut bisa dipilih sesuai kebutuhan)
+   Judul Laporan: Laporan Produksi Cabai di Propinsi Jawa Timur
+   Tabel yang dibutuhkan dalam laporan perbandingan kedua tahun tersebut terdiri dari: Nomer urut (isi recordnya sesuai dengan banyak kabupaten kota di propinsi JAwa Timur), Nama Kabupaten/Kota (yang berisi 38 Kabupaten Kota di Jawa Timur),Luas Panen (recordnya berisi sesuai data luas panen perkabupaten/Kota), Produksi (recordnya berisi sesuai data Produksi perkabupaten/Kota) dan PVT (yang recordnya sesuai data PVT dalam file excel tersebut),besarnya kenaikan berdasarkan kolom luas panen, produksi dan PVT
+Intengrasi ke empat menu tersebut kedalam aplikasi Monitoring Produksi Pertanian Propinsi JAwa Timur berbasis AppScript.
+
+

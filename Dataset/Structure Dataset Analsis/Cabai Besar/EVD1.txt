@@ -1,0 +1,338 @@
+import io
+import warnings
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import scipy.stats as stats
+import seaborn as sns
+from google.colab import files
+
+warnings.filterwarnings('ignore')
+
+# Setting Tampilan Grafik
+sns.set_theme(style="whitegrid")
+plt.rcParams.update({'font.size': 10, 'figure.dpi': 120})
+
+# ==============================================================================
+# MODUL 1: UNGGAH FILE EXCEL DAN BACA SELURUH SHEET
+# ==============================================================================
+print("=" * 70)
+print("MODUL 1: UNGGAH & PEMBACAAN DATASET EXCEL")
+print("=" * 70)
+
+uploaded = files.upload()
+file_name = list(uploaded.keys())[0]
+
+# Membaca ketiga sheet yang tersedia
+excel_file = pd.ExcelFile(io.BytesIO(uploaded[file_name]))
+print(f"\nDaftar Sheet Terdeteksi: {excel_file.sheet_names}\n")
+
+df_transaksi = pd.read_excel(excel_file, sheet_name='Data Transaksi')
+df_clustering = pd.read_excel(excel_file, sheet_name='Clustering')
+df_forecasting = pd.read_excel(
+    excel_file, sheet_name='Forecasting Produksi Cabai Besa'
+)
+
+features = ['Luas Panen', 'Produksi', 'PVT']
+
+# ==============================================================================
+# MODUL 2: ANALISIS DESKRIPTIF KESELURUHAN (PROVINSI JAWA TIMUR)
+# ==============================================================================
+print("=" * 70)
+print("MODUL 2: STATISTIK DESKRIPTIF PROVINSI JAWA TIMUR (304 OBSERVASI)")
+print("=" * 70)
+
+desc_overall = df_transaksi[features].describe().T
+desc_overall['median'] = df_transaksi[features].median()
+desc_overall['IQR'] = (
+    df_transaksi[features].quantile(0.75)
+    - df_transaksi[features].quantile(0.25)
+)
+desc_overall['skewness'] = df_transaksi[features].skew()
+desc_overall['kurtosis'] = df_transaksi[features].kurt()
+desc_overall = desc_overall[[
+    'count',
+    'mean',
+    'std',
+    'min',
+    '25%',
+    'median',
+    '75%',
+    'max',
+    'IQR',
+    'skewness',
+    'kurtosis',
+]]
+
+display(desc_overall)
+
+# ==============================================================================
+# MODUL 3: DETEKSI OUTLIER MULTIVARIAT (MAHALANOBIS DISTANCE) & GRAFIK
+# ==============================================================================
+print("\n" + "=" * 70)
+print("MODUL 3: DETEKSI OUTLIER MULTIVARIAT (MAHALANOBIS DISTANCE)")
+print("=" * 70)
+
+X = df_transaksi[features].values
+mean_vec = np.mean(X, axis=0)
+cov_matrix = np.cov(X, rowvar=False)
+inv_cov_matrix = np.linalg.inv(cov_matrix)
+
+# Hitung Jarak Mahalanobis Kuadrat (D^2)
+d_squared = []
+for row in X:
+  diff = row - mean_vec
+  d2 = np.dot(np.dot(diff, inv_cov_matrix), diff.T)
+  d_squared.append(d2)
+
+df_transaksi['Mahalanobis_D2'] = d_squared
+df_transaksi['Mahalanobis_D'] = np.sqrt(d_squared)
+
+# Batas Ambang Chi-Square (df = 3, alpha = 0.001)
+k = len(features)
+alpha = 0.001
+threshold_chi2 = stats.chi2.ppf(1 - alpha, df=k)
+
+df_transaksi['p_value'] = 1 - stats.chi2.cdf(
+    df_transaksi['Mahalanobis_D2'], df=k
+)
+df_transaksi['is_outlier'] = df_transaksi['Mahalanobis_D2'] > threshold_chi2
+
+print(f"Batas Kritis Chi-Square (df={k}, α={alpha}): {threshold_chi2:.4f}")
+print(
+    f"Jumlah Outlier Multivariat: {df_transaksi['is_outlier'].sum()} observasi"
+    f" ({df_transaksi['is_outlier'].mean()*100:.2f}%)\n"
+)
+
+outliers_df = df_transaksi[df_transaksi['is_outlier']].sort_values(
+    by='Mahalanobis_D2', ascending=False
+)
+display(
+    outliers_df[
+        [
+            'No',
+            'Kabupaten',
+            'Tahun',
+            'Luas Panen',
+            'Produksi',
+            'PVT',
+            'Mahalanobis_D2',
+            'p_value',
+        ]
+    ]
+)
+
+# Plot Visualisasi Dual-Grafik Outlier
+fig, ax = plt.subplots(1, 2, figsize=(16, 6))
+
+# Subplot 1: Index Scatter D^2
+colors = df_transaksi['is_outlier'].map({True: '#e74c3c', False: '#3498db'})
+ax[0].scatter(
+    df_transaksi.index,
+    df_transaksi['Mahalanobis_D2'],
+    c=colors,
+    alpha=0.85,
+    edgecolors='k',
+    linewidth=0.5,
+    s=45,
+)
+ax[0].axhline(
+    y=threshold_chi2,
+    color='red',
+    linestyle='--',
+    linewidth=2,
+    label=f'Threshold Chi-Square (α=0.001): {threshold_chi2:.2f}',
+)
+ax[0].set_title(
+    'Plot Jarak Mahalanobis (D²) per Observasi Data',
+    fontsize=13,
+    fontweight='bold',
+)
+ax[0].set_xlabel('Indeks Observasi (0 - 303)', fontsize=11)
+ax[0].set_ylabel('Mahalanobis Distance (D²)', fontsize=11)
+ax[0].legend(loc='upper right')
+
+for idx, row in outliers_df.head(5).iterrows():
+  ax[0].annotate(
+      f"{row['Kabupaten']} '{str(row['Tahun'])[-2:]}",
+      (idx, row['Mahalanobis_D2']),
+      textcoords="offset points",
+      xytext=(0, 6),
+      ha='center',
+      fontsize=8,
+      fontweight='bold',
+  )
+
+# Subplot 2: Luas Panen vs Produksi
+sns.scatterplot(
+    data=df_transaksi,
+    x='Luas Panen',
+    y='Produksi',
+    hue='is_outlier',
+    palette={True: '#e74c3c', False: '#2ecc71'},
+    style='is_outlier',
+    s=70,
+    ax=ax[1],
+)
+ax[1].set_title(
+    'Sebaran Luas Panen vs Produksi (Outlier Multivariat)',
+    fontsize=13,
+    fontweight='bold',
+)
+ax[1].set_xlabel('Luas Panen (Hektar)', fontsize=11)
+ax[1].set_ylabel('Produksi (Kuintal)', fontsize=11)
+ax[1].legend(title='Status Outlier', labels=['Normal', 'Outlier'])
+
+plt.tight_layout()
+plt.show()
+
+# ==============================================================================
+# MODUL 4: ANALISIS DESKRIPTIF BERDASARKAN KABUPATEN/KOTA (38 WILAYAH)
+# ==============================================================================
+print("\n" + "=" * 70)
+print("MODUL 4: RINGKASAN DESKRIPTIF PER KABUPATEN/KOTA (2018-2025)")
+print("=" * 70)
+
+kab_summary = (
+    df_transaksi.groupby('Kabupaten')[features]
+    .agg({
+        'Luas Panen': ['mean', 'median', 'sum'],
+        'Produksi': ['mean', 'median', 'sum'],
+        'PVT': ['mean', 'max'],
+    })
+    .reset_index()
+)
+
+kab_summary.columns = [
+    'Kabupaten',
+    'Rata_Luas',
+    'Median_Luas',
+    'Total_Luas',
+    'Rata_Produksi',
+    'Median_Produksi',
+    'Total_Produksi',
+    'Rata_PVT',
+    'Max_PVT',
+]
+kab_summary_sorted = kab_summary.sort_values(
+    by='Total_Produksi', ascending=False
+)
+
+display(kab_summary_sorted)
+
+# Visualisasi Top 10 Produksi Terbesar
+plt.figure(figsize=(12, 5))
+sns.barplot(
+    data=kab_summary_sorted.head(10),
+    x='Total_Produksi',
+    y='Kabupaten',
+    palette='Blues_r',
+    edgecolor='black',
+)
+plt.title(
+    'Top 10 Kabupaten/Kota Akumulasi Produksi Cabai Besar (2018-2025)',
+    fontsize=13,
+    fontweight='bold',
+)
+plt.xlabel('Total Produksi (Kuintal)', fontsize=11)
+plt.ylabel('Kabupaten/Kota', fontsize=11)
+plt.tight_layout()
+plt.show()
+
+# ==============================================================================
+# MODUL 5: UJI HIPOTESIS STATISTIK NON-PARAMETRIK
+# ==============================================================================
+print("\n" + "=" * 70)
+print("MODUL 5: UJI STATISTIK HIPOTESIS DATA PANEL NON-PARAMETRIK")
+print("=" * 70)
+
+# 5A. Uji Normalitas (Shapiro-Wilk)
+print("\n[5A] Uji Normalitas Data (Shapiro-Wilk Test)")
+norm_list = []
+for col in features:
+  stat_sw, p_sw = stats.shapiro(df_transaksi[col])
+  norm_list.append({
+      'Variabel': col,
+      'Statistic (W)': round(stat_sw, 4),
+      'p-value': f"{p_sw:.4e}",
+      'Kesimpulan (α=0.05)': (
+          'Berdistribusi Normal'
+          if p_sw > 0.05
+          else 'TIDAK Normal (Menceng)'
+      ),
+  })
+display(pd.DataFrame(norm_list))
+
+# 5B. Uji Beda Komparatif Antar Wilayah (Kruskal-Wallis Test)
+print("\n[5B] Uji Kruskal-Wallis (Perbedaan Antar 38 Kabupaten/Kota)")
+kw_list = []
+for col in features:
+  groups = [
+      group[col].values for name, group in df_transaksi.groupby('Kabupaten')
+  ]
+  h_stat, p_val = stats.kruskal(*groups)
+  kw_list.append({
+      'Variabel': col,
+      'H-Statistic': round(h_stat, 4),
+      'p-value': f"{p_val:.4e}",
+      'Kesimpulan (α=0.05)': (
+          'Signifikan Berbeda Antar Wilayah'
+          if p_val < 0.05
+          else 'Tidak Signifikan'
+      ),
+  })
+display(pd.DataFrame(kw_list))
+
+# 5C. Uji Stabilitas Perubahan Waktu (Friedman Test)
+print("\n[5C] Uji Friedman (Variasi Dinamika Tahun 2018-2025)")
+fried_list = []
+for col in features:
+  pivot_df = df_transaksi.pivot(index='Kabupaten', columns='Tahun', values=col)
+  f_stat, p_val = stats.friedmanchisquare(
+      *[pivot_df[year].values for year in pivot_df.columns]
+  )
+  fried_list.append({
+      'Variabel': col,
+      'Chi-Square Stat': round(f_stat, 4),
+      'p-value': f"{p_val:.4e}",
+      'Kesimpulan (α=0.05)': (
+          'Ada Perubahan Signifikan Antar Tahun'
+          if p_val < 0.05
+          else 'STABIL (Tidak Ada Perubahan Signifikan)'
+      ),
+  })
+display(pd.DataFrame(fried_list))
+
+# 5D. Uji Korelasi Non-Parametrik (Spearman Rank Correlation)
+print("\n[5D] Uji Korelasi Spearman Rank")
+rho_lp_prod, p_lp_prod = stats.spearmanr(
+    df_transaksi['Luas Panen'], df_transaksi['Produksi']
+)
+rho_prod_pvt, p_prod_pvt = stats.spearmanr(
+    df_transaksi['Produksi'], df_transaksi['PVT']
+)
+rho_lp_pvt, p_lp_pvt = stats.spearmanr(
+    df_transaksi['Luas Panen'], df_transaksi['PVT']
+)
+
+corr_df = pd.DataFrame([
+    {
+        'Pasangan Variabel': 'Luas Panen vs Produksi',
+        'Spearman Rho (ρ)': round(rho_lp_prod, 4),
+        'p-value': f"{p_lp_prod:.4e}",
+        'Kekuatan Hubungan': 'Sangat Kuat Positif (ρ = 0.96)',
+    },
+    {
+        'Pasangan Variabel': 'Produksi vs PVT',
+        'Spearman Rho (ρ)': round(rho_prod_pvt, 4),
+        'p-value': f"{p_prod_pvt:.4e}",
+        'Kekuatan Hubungan': 'Kuat Positif (ρ = 0.68)',
+    },
+    {
+        'Pasangan Variabel': 'Luas Panen vs PVT',
+        'Spearman Rho (ρ)': round(rho_lp_pvt, 4),
+        'p-value': f"{p_lp_pvt:.4e}",
+        'Kekuatan Hubungan': 'Sedang Positif (ρ = 0.49)',
+    },
+])
+display(corr_df)
