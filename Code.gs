@@ -95,9 +95,9 @@ function doGet(e) {
       }
     }
   } catch (error) {
-    return HtmlService
-      .createTextOutput('Error: ' + error.message)
-      .setStatusCode(500);
+    // Gunakan createHtmlOutput untuk kompatibilitas lebih baik
+    const errorHtml = '<pre style="color:#d9534f; padding:20px; background:#f8d7da; border-radius:8; font-family: monospace;">Error: ' + error.message + '</pre>';
+    return HtmlService.createHtmlOutput(errorHtml).setStatusCode(500);
   }
 }
 
@@ -817,6 +817,45 @@ function sendTelegramAlerts(alerts) {
       Logger.log(`❌ Error Kirim Telegram: ${e.message}`);
     }
   });
+}
+
+/**
+ * Kirim test manual ke Telegram (untuk testing)
+ */
+function testSendManualMessage() {
+  if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
+    return "❌ Token dan Chat ID belum diisi!";
+  }
+  
+  const baseUrl = `https://api.telegram.org/bot${CONFIG.telegramToken}`;
+  const message = '🔧 Test Manual: Sistem UASEVD berhasil terconnect! Semoga membantu tugas Anda.';
+  
+  const params = {
+    method: "sendMessage",
+    chat_id: CONFIG.telegramChatId,
+    text: message,
+    parse_mode: "HTML"
+  };
+  
+  try {
+    const url = baseUrl + "/sendMessage";
+    const options = {
+      method: "post",
+      payload: params,
+      muteHttpExceptions: true
+    };
+    
+    const response = UrlFetchApp.fetch(url, options);
+    const result = JSON.parse(response.getContentText());
+    
+    if (result.ok) {
+      return "✅ Test manual terkirim ke Telegram";
+    } else {
+      return "❌ Gagal kirim: " + (result.description || 'Unknown error');
+    }
+  } catch (e) {
+    return "❌ Error: " + e.message;
+  }
 }
 
 /**
