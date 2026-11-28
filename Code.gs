@@ -62,17 +62,14 @@ function doGet(e) {
       // Validasi kredensial
       if (username === CONFIG.webUsername && password === CONFIG.webPassword) {
         // Login sukses - set session dan redirect ke dashboard
-        const html = HtmlService
-          .createHtmlOutput(createMainPage())
+        return HtmlService.createHtmlOutput(createMainPage())
           .setTitle('UASEVD Dashboard')
           .addMetaTag('http-equiv', 'Cache-Control' , 'no-cache, no-store, must-revalidate')
           .addMetaTag('http-equiv', 'Pragma' , 'no-cache')
           .addMetaTag('http-equiv', 'Expires' , '0');
-        return html;
       } else {
         // Login gagal - kembali ke halaman login
-        return HtmlService
-          .createHtmlOutput(createLoginPage('Kombinasi username/password salah!'))
+        return HtmlService.createHtmlOutput(createLoginPage('Kombinasi username/password salah!'))
           .setTitle('Login UASEVD')
           .setWidth(300)
           .setHeight(200);
@@ -83,14 +80,12 @@ function doGet(e) {
       const cookies = e.parameter.cookie || '';
       if (cookies && cookies.includes('UASEVD_AUTH=true')) {
         // Sudah login, tampilkan dashboard
-        return HtmlService
-          .createHtmlOutput(createMainPage())
+        return HtmlService.createHtmlOutput(createMainPage())
           .setTitle('UASEVD Dashboard')
           .addMetaTag('http-equiv', 'Cache-Control' , 'no-cache, no-store, must-revalidate');
       } else {
         // Belum login, tampilkan halaman login
-        return HtmlService
-          .createHtmlOutput(createLoginPage())
+        return HtmlService.createHtmlOutput(createLoginPage())
           .setTitle('Login UASEVD');
       }
     }
@@ -106,11 +101,9 @@ function doGet(e) {
  * Fungsi untuk logout (dengan GET parameter)
  */
 function doGetLogout(e) {
-  const html = HtmlService
-    .createHtmlOutput(createLoginPage('Anda telah logout'))
+  return HtmlService.createHtmlOutput(createLoginPage('Anda telah logout'))
     .setTitle('Login UASEVD')
     .addMetaTag('http-equiv', 'Cache-Control' , 'no-cache, no-store, must-revalidate');
-  return html;
 }
 
 /**
@@ -132,101 +125,101 @@ function validateLogin(username, password) {
 function createLoginPage(errorMessage = '') {
   const errorHTML = errorMessage ? `<div style="color: #e74c3c; margin-bottom: 15px; padding: 10px; background: #f8d7da; border-radius: 4px;">${errorMessage}</div>` : '';
   
-  return HtmlService.createHtmlFromTemplate(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <title>Login UASEVD</title>
-      <style>
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-          font-family: 'Poppins', sans-serif; 
-          background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-          min-height: 100vh; 
-          display: flex; 
-          align-items: center; 
-          justify-content: center; 
-          color: #333;
-        }
-        .login-card { 
-          background: white; 
-          padding: 40px; 
-          border-radius: 12px; 
-          box-shadow: 0 15px 35px rgba(0,0,0,0.1); 
-          width: 350px; 
-          text-align: center;
-          position: relative;
-        }
-        .login-card h2 { margin-bottom: 25px; color: #555; }
-        .form-group { margin-bottom: 20px; text-align: left; }
-        .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #555; }
-        .form-group input { 
-          width: 100%; 
-          padding: 12px; 
-          border: 2px solid #e0e0e0; 
-          border-radius: 6px; 
-          font-size: 14px; 
-          transition: border-color 0.3s;
-        }
-        .form-group input:focus { outline: none; border-color: #764ba2; }
-        .btn-login { 
-          width: 100%; 
-          padding: 12px; 
-          background: #764ba2; 
-          color: white; 
-          border: none; 
-          border-radius: 6px; 
-          font-size: 15px; 
-          font-weight: 600; 
-          cursor: pointer; 
-          margin-top: 10px;
-          transition: background 0.3s;
-        }
-        .btn-login:hover { background: #6a3d97; }
-        .error { color: #e74c3c; margin-bottom: 15px; }
-        .logo { width: 80px; margin: 0 auto 20px; }
-      </style>
-    </head>
-    <body>
-      <div class="login-card">
-        <div class="logo" id="logo"></div>
-        <h2>UASEVD Login</h2>
-        ${errorHTML}
-        <form id="loginForm">
-          <div class="form-group">
-            <label>Username</label>
-            <input type="text" id="username" name="username" placeholder="Username" required>
-          </div>
-          <div class="form-group">
-            <label>Password</label>
-            <input type="password" id="password" name="password" placeholder="Password" required>
-          </div>
-          <button type="submit" class="btn-login">Masuk</button>
-        </form>
-        <p style="margin-top: 20px; font-size: 12; color: #666;">Username: <strong>admin</strong> | Password: <strong>admin</strong></p>
+  return HtmlService.createHtmlOutput(`
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Login UASEVD</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      font-family: 'Poppins', sans-serif; 
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh; 
+      display: flex; 
+      align-items: center; 
+      justify-content: center; 
+      color: #333;
+    }
+    .login-card { 
+      background: white; 
+      padding: 40px; 
+      border-radius: 12px; 
+      box-shadow: 0 15px 35px rgba(0,0,0,0.1); 
+      width: 350px; 
+      text-align: center;
+      position: relative;
+    }
+    .login-card h2 { margin-bottom: 25px; color: #555; }
+    .form-group { margin-bottom: 20px; text-align: left; }
+    .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: #555; }
+    .form-group input { 
+      width: 100%; 
+      padding: 12px; 
+      border: 2px solid #e0e0e0; 
+      border-radius: 6px; 
+      font-size: 14px; 
+      transition: border-color 0.3s;
+    }
+    .form-group input:focus { outline: none; border-color: #764ba2; }
+    .btn-login { 
+      width: 100%; 
+      padding: 12px; 
+      background: #764ba2; 
+      color: white; 
+      border: none; 
+      border-radius: 6px; 
+      font-size: 15px; 
+      font-weight: 600; 
+      cursor: pointer; 
+      margin-top: 10px;
+      transition: background 0.3s;
+    }
+    .btn-login:hover { background: #6a3d97; }
+    .error { color: #e74c3c; margin-bottom: 15px; }
+    .logo { width: 80px; margin: 0 auto 20px; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="logo" id="logo"></div>
+    <h2>UASEVD Login</h2>
+    ${errorHTML}
+    <form id="loginForm">
+      <div class="form-group">
+        <label>Username</label>
+        <input type="text" id="username" name="username" placeholder="Username" required>
       </div>
-      <script>
-        // Handle form submit
-        document.getElementById('loginForm').addEventListener('submit', function(e) {
-          e.preventDefault();
-          const username = document.getElementById('username').value;
-          const password = document.getElementById('password').value;
-          
-          // Submit via Google Apps Script
-          google.script.run.withSuccessHandler(function(result) {
-            if (result === 'success') {
-              window.location.href = '?';
-            } else {
-              alert('Login gagal, coba lagi');
-            }
-          }).loginCheck(username, password);
-        });
-      </script>
-    </body>
-    </html>
-  `);
+      <div class="form-group">
+        <label>Password</label>
+        <input type="password" id="password" name="password" placeholder="Password" required>
+      </div>
+      <button type="submit" class="btn-login">Masuk</button>
+    </form>
+    <p style="margin-top: 20px; font-size: 12; color: #666;">Username: <strong>admin</strong> | Password: <strong>admin</strong></p>
+  </div>
+  <script>
+    // Handle form submit
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      
+      // Submit via Google Apps Script
+      google.script.run.withSuccessHandler(function(result) {
+        if (result === 'success') {
+          window.location.href = '?';
+        } else {
+          alert('Login gagal, coba lagi');
+        }
+      }).loginCheck(username, password);
+    });
+  </script>
+</body>
+</html>
+`);
 }
 
 /**
@@ -332,129 +325,125 @@ function createMainPage() {
     }
   }
   
-  return HtmlService.createHtmlFromTemplate(`
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <meta charset="utf-8">
-      <title>UASEVD Dashboard</title>
-      <style>
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body { 
-          font-family: 'Poppins', sans-serif; 
-          background: #f4f6f8; 
-          min-height: 100vh; 
-          padding: 20px;
-        }
-        .sidebar { 
-          width: 250px; 
-          background: #2c3e50; 
-          min-height: 100vh; 
-          padding: 20px; 
-          position: fixed;
-          left: 0; top: 0;
-        }
-        .sidebar h2 { color: white; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid #3a4b5c; }
-        .sidebar a { display: block; color: #bdc3c7; margin: 10px 0; padding: 10px; border-radius: 6px; text-decoration: none; transition: background 0.3s; }
-        .sidebar a:hover { background: #3a4b5c; color: white; }
-        .sidebar a.active { background: #3a4b5c; color: white; }
-        .main-content { margin-left: 260px; padding: 20px; }
-        .header { margin-bottom: 25px; }
-        .header h1 { color: #2c3e50; font-weight: 700; }
-        .card { 
-          background: white; 
-          padding: 25px; 
-          border-radius: 10px; 
-          margin-bottom: 20px; 
-          box-shadow: 0 4px 6px rgba(0,0,0,0.05);
-        }
-        .card h3 { color: #555; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
-        .stat-card { 
-          background: white; 
-          padding: 20px; 
-          border-radius: 8; 
-          text-align: center; 
-          margin: 10px; 
-          min-width: 150px;
-          transition: transform 0.2s;
-        }
-        .stat-card:hover { transform: translateY(-2px); }
-        .stat-card h4 { font-size: 14px; color: #666; margin-bottom: 5px; }
-        .stat-card .value { font-size: 28px; font-weight: 600; }
-        .stat-card .label { font-size: 12px; color: #666; }
-        .alert-badge { padding: 4px 8px; background: #e74c3c; color: white; border-radius: 4px; font-size: 11px; font-weight: 600; }
-        .status-good { color: #27ae60; }
-        .nav-link { color: #2c3e50; text-decoration: none; font-weight: 500; display: block; margin: 10px 0; }
-        .nav-link:hover { color: #764ba2; }
-        .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
-        @media (max-width: 768px) { .sidebar { display: none; width: 100%; position: relative; } .main-content { margin-left: 0; } }
-      </style>
-    </head>
-    <body>
-      <div class="sidebar">
-        <h2>UASEVD</h2>
-        <a href="#" class="active" onclick="showSection('dashboard')" nav-link>Dashboard</a>
-        <a href="#" onclick="showSection('alerts')" nav-link>Alert Telegram</a>
-        <a href="#" onclick="showSection('tutorial')" nav-link>Tutorial</a>
-        <a href="?logout" style="color: #e74c3c; font-weight: 600;">Logout</a>
-      </div>
+  return HtmlService.createHtmlOutput(`
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>UASEVD Dashboard</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { 
+      font-family: 'Poppins', sans-serif; 
+      background: #f4f6f8; 
+      min-height: 100vh; 
+      padding: 20px;
+    }
+    .sidebar { 
+      width: 250px; 
+      background: #2c3e50; 
+      min-height: 100vh; 
+      padding: 20px; 
+      position: fixed;
+      left: 0; top: 0;
+    }
+    .sidebar h2 { color: white; margin-bottom: 25px; padding-bottom: 15px; border-bottom: 1px solid #3a4b5c; }
+    .sidebar a { display: block; color: #bdc3c7; margin: 10px 0; padding: 10px; border-radius: 6px; text-decoration: none; transition: background 0.3s; }
+    .sidebar a:hover { background: #3a4b5c; color: white; }
+    .sidebar a.active { background: #3a4b5c; color: white; }
+    .main-content { margin-left: 260px; padding: 20px; }
+    .header { margin-bottom: 25px; }
+    .header h1 { color: #2c3e50; font-weight: 700; }
+    .card { 
+      background: white; 
+      padding: 25px; 
+      border-radius: 10px; 
+      margin-bottom: 20px; 
+      box-shadow: 0 4px 6xgra(0,0,0,0.05);
+    }
+    .card h3 { color: #555; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+    .stat-card { 
+      background: white; 
+      padding: 20px; 
+      border-radius: 8; 
+      text-align: center; 
+      margin: 10px; 
+      min-width: 150px;
+      transition: transform 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-card h4 { font-size: 14px; color: #666; margin-bottom: 5px; }
+    .stat-card .value { font-size: 28px; font-weight: 600; }
+    .stat-card .label { font-size: 12px; color: #666; }
+    .alert-badge { padding: 4px 8px; background: #e74c3c; color: white; border-radius: 4px; font-size: 11px; font-weight: 600; }
+    .status-good { color: #27ae60; }
+    .nav-link { color: #2c3e50; text-decoration: none; font-weight: 500; display: block; margin: 10px 0; }
+    .nav-link:hover { color: #764ba2; }
+    .footer { margin-top: 40px; text-align: center; color: #666; font-size: 12px; }
+    @media (max-width: 768px) { .sidebar { display: none; width: 100%; position: relative; } .main-content { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <h2>UASEVD</h2>
+    <a href="#" class="active" onclick="showSection('dashboard')" nav-link>Dashboard</a>
+    <a href="#" onclick="showSection('alerts')" nav-link>Alert Telegram</a>
+    <a href="#" onclick="showSection('tutorial')" nav-link>Tutorial</a>
+    <a href="?logout" style="color: #e74c3c; font-weight: 600;">Logout</a>
+  </div>
+  
+  <div class="main-content">
+    <div class="header">
+      <h1>UASEVD Dashboard</h1>
+      <p style="color: #666;">Sistem Monitoring Produksi LPPV Jawa Timur 2016-2025</p>
+    </div>
+    
+    ${tableHTML}
+    
+    <div class="card">
+      <h3>📱 Status Telegram Alert</h3>
+      ${alertHTML}
+      ${avgData}
+    </div>
+    
+    <div class="card">
+      <h3>ℹ️ Informasi</h3>
+      <p>Sistem ini memantau 4 komoditas produksi LPPV di Jawa Timur.</p>
+      <p>Alert akan terkirim ke Telegram jika produksi di bawah threshold 30%.</p>
+      ${chartInfo}
+    </div>
+    
+    ${avgData}
+  </div>
+  
+  <div class="footer">
+    <p>Developed by <strong>Herdan Wahyu</strong> | UASEVD Project</p>
+  </div>
+  
+  <script>
+    function showSection(section) {
+      // Hide all sections, show selected
+      const sections = ['dashboard', 'alerts', 'tutorial'];
+      sections.forEach(s => {
+        document.getElementById('section-'+s).style.display = 'none';
+      });
+      document.getElementById('section-'+section).style.display = 'block';
       
-      <div class="main-content">
-        <div class="header">
-          <h1>UASEVD Dashboard</h1>
-          <p style="color: #666;">Sistem Monitoring Produksi LPPV Jawa Timur 2016-2025</p>
-        </div>
-        
-        ${tableHTML}
-        
-        <div class="card">
-          <h3>📱 Status Telegram Alert</h3>
-          ${alertHTML}
-          ${avgData}
-        </div>
-        
-        <div class="card">
-          <h3>ℹ️ Informasi</h3>
-          <p>Sistem ini memantau 4 komoditas produksi LPPV di Jawa Timur.</p>
-          <p>Alert akan terkirim ke Telegram jika produksi di bawah threshold 30%.</p>
-          ${chartInfo}
-        </div>
-        
-        ${avgData}
-      </div>
-      
-      <div class="footer">
-        <p>Developed by <strong>Herdan Wahyu</strong> | UASEVD Project</p>
-      </div>
-      
-      <script>
-        function showSection(section) {
-          // Hide all sections, show selected
-          const sections = ['dashboard', 'alerts', 'tutorial'];
-          sections.forEach(s => {
-            document.getElementById('section-'s).style.display = 'none';
-          });
-          document.getElementById('section-'section).style.display = 'block';
-          
-          // Update active link
-          document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
-          event.target.classList.add('active');
-        }
-        
-        // Initialize: show dashboard by default
-        window.onload = function() {
-          showSection('dashboard');
-        };
-      </script>
-    </body>
-    </html>
-  `);
+      // Update active link
+      document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+      event.target.classList.add('active');
+    }
+    
+    // Initialize: show dashboard by default
+    window.onload = function() {
+      showSection('dashboard');
+    };
+  </script>
+</body>
+</html>
+`);
 }
-
-// ==========================================
-// === ANALISIS DAN ALERT PRODUKSI ===
-// ==========================================
 
 /**
  * Fungsi utama: Inisialisasi project - ambil data, buat dashboard, setup alert
@@ -821,45 +810,6 @@ function sendTelegramAlerts(alerts) {
 }
 
 /**
- * Kirim test manual ke Telegram (untuk testing)
- */
-function testSendManualMessage() {
-  if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
-    return "❌ Token dan Chat ID belum diisi!";
-  }
-  
-  const baseUrl = `https://api.telegram.org/bot${CONFIG.telegramToken}`;
-  const message = '🔧 Test Manual: Sistem UASEVD berhasil terconnect! Semoga membantu tugas Anda.';
-  
-  const params = {
-    method: "sendMessage",
-    chat_id: CONFIG.telegramChatId,
-    text: message,
-    parse_mode: "HTML"
-  };
-  
-  try {
-    const url = baseUrl + "/sendMessage";
-    const options = {
-      method: "post",
-      payload: params,
-      muteHttpExceptions: true
-    };
-    
-    const response = UrlFetchApp.fetch(url, options);
-    const result = JSON.parse(response.getContentText());
-    
-    if (result.ok) {
-      return "✅ Test manual terkirim ke Telegram";
-    } else {
-      return "❌ Gagal kirim: " + (result.description || 'Unknown error');
-    }
-  } catch (e) {
-    return "❌ Error: " + e.message;
-  }
-}
-
-/**
  * Generate dokumen tutorial Word (dokumen HTML yang dapat di-download sebagai .doc)
  */
 function generateTutorialDocument(productionData) {
@@ -1030,9 +980,7 @@ function generateTutorialDocument(productionData) {
 `;
     
     // Buat dan download sebagai dokumen
-    const htmlOutput = HtmlService.createHtmlFromContent(
-      HtmlService.createTemplate(docContent).getContent()
-    );
+    const htmlOutput = HtmlService.createHtmlOutput(docContent);
     
     // Set MIME type dan prompt download
     const blob = htmlOutput.getBlob().setName(`UASEVD_Tutorial_${timestamp.getFullYear()}.html`);
@@ -1090,7 +1038,138 @@ function generateMinimalTutorial() {
 // ==========================================
 
 /**
- * Fungsi banteka: Validasi konfigurasi
+ * Fungsi utilitas: Tampilkan toast (kompatibel dengan/null-safe)
+ * @param {string} message - Pesan yang akan ditampilkan
+ * @param {string} title - Judul toast
+ */
+function showToast(message, title) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (ss) {
+    try {
+      ss.toast(message, title).setTimeout(10000);
+    } catch (e) {
+      // Spreadsheet mungkin tidak bisa menampilkan toast di konteks ini
+      Logger.log(title + ": " + message);
+    }
+  } else {
+    // Jika tidak ada spreadsheet terbuka, log ke console
+    Logger.log(title + ": " + message);
+  }
+}
+
+/**
+ * Test utama konfigurasi lengkap (Login + Dashboard + Telegram)
+ */
+function testMainSetup() {
+  const result = validateConfiguration();
+  showToast(result, "UASEVD Test Result");
+  return result;
+}
+
+/**
+ * Test koneksi Telegram
+ */
+function testTelegramSetup() {
+  const result = testTelegramConnection();
+  showToast(result, "Telegram Test");
+  return result;
+}
+
+/**
+ * Test fitur login web app
+ */
+function testWebLogin() {
+  // Test cek login
+  const result = loginCheck('admin', 'admin');
+  if (result === 'success') {
+    showToast('✅ Login berhasil: admin/admin', "Web Login Test");
+  } else {
+    showToast('❌ Login gagal', "Web Login Test");
+  }
+  return result;
+}
+
+/**
+ * Test fitur dashboard creation
+ */
+function testDashboardCreation() {
+  // Jalankan inisialisasi project
+  const result = initializeUASEVDProject();
+  showToast(result.substring(0, 80), "Dashboard Test");
+  return result;
+}
+
+/**
+ * Test analysisis data
+ */
+function testDataAnalysis() {
+  // Data contoh untuk test
+  const testData = [
+    { nama: "Test", data: [
+      { tahun: 2016, produksi: 1500000, sumber: "Test" },
+      { tahun: 2017, produksi: 1600000, sumber: "Test" },
+      { tahun: 2018, produksi: 800000, sumber: "Test" },
+      { tahun: 2019, produksi: 900000, sumber: "Test" }
+    ]}
+  ];
+  
+  const alerts = analyzeProductionData(testData);
+  showToast("Data test berhasil! Ditemukan " + alerts.length + " alert(s)", "Data Test");
+  
+  // Tampilkan pesan alert
+  alerts.forEach(a => {
+    showToast(a.msg, a.tipe);
+  });
+  
+  return "✅ Test data berhasil";
+}
+
+/**
+ * Test trigger alert manual ke Telegram
+ */
+function testTriggerAlertManual() {
+  // Kirim alert test manual
+  if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
+    showToast("❌ Token dan Chat ID belum diisi!", "Test Manual");
+    return "❌ Token dan Chat ID belum diisi!";
+  }
+  
+  const baseUrl = `https://api.telegram.org/bot${CONFIG.telegramToken}`;
+  const message = '🔧 Test Manual: Alert sistem UASEVD sedang aktif. Semua fungsi berjalan dengan baik!';
+  
+  const params = {
+    method: "sendMessage",
+    chat_id: CONFIG.telegramChatId,
+    text: message,
+    parse_mode: "HTML"
+  };
+  
+  try {
+    const url = baseUrl + "/sendMessage";
+    const options = {
+      method: "post",
+      payload: params,
+      muteHttpExceptions: true
+    };
+    
+    const response = UrlFetchApp.fetch(url, options);
+    const result = JSON.parse(response.getContentText());
+    
+    if (result.ok) {
+      showToast('✅ Alert manual terkirim ke Telegram!', "Test Manual");
+      return "✅ Alert manual terkirim ke Telegram";
+    } else {
+      showToast("❌ Gagal kirim: " + (result.description || ''), "Test Manual");
+      return "❌ Gagal kirim: " + (result.description || '');
+    }
+  } catch (e) {
+    showToast("❌ Error: " + e.message, "Test Manual");
+    return "❌ Error: " + e.message;
+  }
+}
+
+/**
+ * Validasi konfigurasi
  */
 function validateConfiguration() {
   let status = "✅ CONFIGURATION CHECKLIST\n\n";
@@ -1098,7 +1177,11 @@ function validateConfiguration() {
   status += "• Telegram Token: " + (CONFIG.telegramToken ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
   status += "• Telegram Chat ID: " + (CONFIG.telegramChatId ? "DISETEL" : "BELUM DISETEL ❌") + "\n";
   status += "• Excel Files URLs: " + CONFIG.excelFiles.filter(f => f.url).length + "/" + CONFIG.excelFiles.length + " terisi\n";
-  status += "• Dashboard Sheet: " + SpreadsheetApp.getActiveSpreadsheet().getName() + "\n";
+  
+  // Cek spreadsheet - bisa null jika dijalankan dari editor tanpa spreadsheet terbuka
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheetName = ss ? ss.getName() : "Belum terhubung ke spreadsheet";
+  status += "• Dashboard Sheet: " + sheetName + "\n";
   status += "• Province: " + CONFIG.provinceName + "\n";
   status += "• Thresholds: " + JSON.stringify(CONFIG.alertThresholds) + "\n";
   
@@ -1106,17 +1189,15 @@ function validateConfiguration() {
   
   status += "\n" + (filled ? "🚀 Siap dijalankan!" : "⚠️ Lengkapi konfigurasi terlebih dahulu");
   
-  // Tampilkan sebagai toast (jika dijalankan di editor)
-  try {
-    MaterialAppUi.showToast(status, { title: "UASEVD Config Status", timeout: 10000 });
-  } catch (e) {
-    Logger.log(status);
-  }
+  // Gunakan fungsi showToast yang sudah dibuat untuk kompatibilitas null-safe
+  showToast(status, "UASEVD Config Status");
+  
+  Logger.log(status);
   return status;
 }
 
 /**
- * Fungsi testing: Test koneksi Telegram
+ * Test koneksi Telegram
  */
 function testTelegramConnection() {
   if (CONFIG.telegramToken === '' || CONFIG.telegramChatId === '') {
