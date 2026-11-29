@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Monitoring Produksi Pertanian Provinsi Jawa Timur</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root { --accent: #059669; --accent-light: #d1fae5; --accent-dark: #047857; }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .theme-cabai-rawit { --accent: #dc2626; --accent-light: #fee2e2; --accent-dark: #b91c1c; }
+    .theme-cabai-besar { --accent: #e11d48; --accent-light: #ffe4e6; --accent-dark: #be123c; }
+    .theme-bawang-merah { --accent: #9333ea; --accent-light: #f3e8ff; --accent-dark: #7e22ce; }
+    .theme-jeruk-siam { --accent: #ea580c; --accent-light: #ffedd5; --accent-dark: #c2410c; }
+    .accent-bg { background-color: var(--accent) !important; }
+    .accent-text { color: var(--accent) !important; }
+    .nav-btn.active { background-color: var(--accent-light); color: var(--accent-dark); font-weight: 600; border-right: 4px solid var(--accent); }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
+    #mapJatim { height: 430px; width: 100%; border-radius: 12px; z-index: 1; }
+    .loader-overlay {
+      position: fixed; inset: 0; background: rgba(255,255,255,0.85);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 9999; backdrop-filter: blur(4px);
+    }
+    .spinner {
+      width: 44px; height: 44px; border: 4px solid #e2e8f0;
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media print {
+      body { background: #fff !important; }
+      #sidebar, #topbar, .no-print { display: none !important; }
+      #mainContent { margin-left: 0 !important; padding: 0 !important; width: 100% !important; }
+      .card { border: none !important; box-shadow: none !important; padding: 0 !important; }
+      table { font-size: 10px !important; width: 100% !important; border-collapse: collapse !important; }
+      th, td { border: 1px solid #334155 !important; padding: 4px 6px !important; }
+    }
+  </style>
+</head>
+<body class="theme-cabai-rawit">
+
+  <!-- LOADING OVERLAY -->
+  <div id="loader" class="loader-overlay hidden">
+    <div class="spinner"></div>
+    <p id="loaderText" class="mt-3 text-sm font-semibold text-slate-700">Memuat data...</p>
+  </div>
+
+  <!-- HALAMAN LOGIN -->
+  <div id="loginPage" class="min-h-screen flex items-center justify-center bg-gradient-to-br from-emerald-900 via-teal-800 to-slate-900 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-700 text-2xl font-extrabold mb-3">ST</div>
+        <h1 class="text-2xl font-extrabold text-slate-800">SIM-TANI JATIM</h1>
+        <p class="text-xs font-semibold text-emerald-700 mt-0.5">Authorized by Davin 2 SDT C</p>
+        <p class="text-sm text-slate-500 mt-1.5">Sistem Monitoring Produksi Pertanian<br>Provinsi Jawa Timur (2016 - 2025)</p>
+      </div>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+          <input type="text" id="loginUser" placeholder="Masukkan username" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+          <input type="password" id="loginPass" placeholder="Masukkan password" onkeydown="if(event.key==='Enter') handleLogin()" class="w-full px-4 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        </div>
+        <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-lg"></div>
+        <button type="button" onclick="handleLogin()" class="w-full py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition">
+          Masuk ke Aplikasi
+        </button>
+      </div>
+      <div class="mt-5 pt-4 border-t border-slate-100 text-center text-xs text-slate-400">
+        Dinas Pertanian dan Ketahanan Pangan Provinsi Jawa Timur
+      </div>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appShell" class="hidden min-h-screen flex">
+    <aside id="sidebar" class="w-64 bg-white border-r border-slate-200 flex flex-col fixed inset-y-0 left-0 z-30">
+     <div class="p-5 border-b border-slate-100">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl accent-bg text-white flex items-center justify-center font-bold text-base shrink-0">ST</div>
+          <div class="min-w-0">
+            <h2 class="font-extrabold text-slate-800 leading-tight">SIM-TANI</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Provinsi Jawa Timur</p>
+          </div>
+        </div>
+        <div class="mt-3 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100">
+          <p class="text-[11px] font-semibold accent-text leading-snug">Authorized by Davin Maulana Maheswara</p>
+        </div>
+      </div>
+      <nav class="flex-1 py-4 space-y-1">
+        <button type="button" id="navDashboard" onclick="switchMenu('dashboard')" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Dashboard Utama
+        </button>
+        <button type="button" id="navClustering" onclick="switchMenu('clustering')" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Analisis Clustering
+        </button>
+        <button type="button" id="navKomparasi" onclick="switchMenu('komparasi')" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Komparasi Data
+        </button>
+        <button type="button" id="navForecast" onclick="switchMenu('forecast')" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Forecasting (SES)
+        </button>
+        <button type="button" id="navLaporan" onclick="switchMenu('laporan')" class="nav-btn w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Laporan 2 Tahunan
+        </button>
+        <button type="button" id="navUsers" onclick="switchMenu('users')" class="nav-btn hidden w-full flex items-center gap-3 px-5 py-2.5 text-sm text-slate-600 hover:bg-slate-50 transition text-left">
+          Manajemen Pegawai
+        </button>
+      </nav>
+      <div class="p-4 border-t border-slate-100 bg-slate-50">
+        <div class="text-xs font-bold text-slate-800" id="userDisplayName">-</div>
+        <div class="text-[11px] text-slate-500 mb-3" id="userDisplayRole">-</div>
+        <button type="button" onclick="logout()" class="w-full py-1.5 text-xs font-semibold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition">
+          Keluar (Logout)
+        </button>
+      </div>
+    </aside>
+
+    <div id="mainContent" class="flex-1 ml-64 flex flex-col min-h-screen">
+      <header id="topbar" class="bg-white border-b border-slate-200 px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-20">
+        <div>
+          <h1 id="pageTitle" class="text-lg font-extrabold text-slate-800">Dashboard Utama Monitoring Produksi</h1>
+          <p id="pageSubtitle" class="text-xs text-slate-500">Ringkasan KPI, Top Kabupaten/Kota, dan sebaran 38 wilayah Jawa Timur</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="setKomoditas('Cabai Rawit')" data-kom="Cabai Rawit" class="kom-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Cabai Rawit</button>
+          <button type="button" onclick="setKomoditas('Cabai Besar')" data-kom="Cabai Besar" class="kom-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Cabai Besar</button>
+          <button type="button" onclick="setKomoditas('Bawang Merah')" data-kom="Bawang Merah" class="kom-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Bawang Merah</button>
+          <button type="button" onclick="setKomoditas('Jeruk Siam')" data-kom="Jeruk Siam" class="kom-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition">Jeruk Siam</button>
+        </div>
+      </header>
+
+      <main class="p-6 space-y-6">
+
+        <!-- ================= MENU 1: DASHBOARD UTAMA ================= -->
+        <section id="sec-dashboard" class="space-y-6">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-4">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Data</label>
+                <select id="dashTahun" onchange="renderDashboard()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Metrik Peringkat & Urutan</label>
+                <select id="dashSort" onchange="renderDashboard()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold">
+                  <option value="produksi">Produksi Tertinggi (Ku)</option>
+                  <option value="luasPanen">Luas Panen / Pohon Tertinggi</option>
+                  <option value="pvt">Produktivitas (PVT) Tertinggi</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tampilkan Top</label>
+                <select id="dashTopN" onchange="renderDashboard()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold">
+                  <option value="5">Top 5 Kabupaten/Kota</option>
+                  <option value="10" selected>Top 10 Kabupaten/Kota</option>
+                </select>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="text-xs text-slate-500 font-medium">
+                Cakupan: <b class="text-slate-800">38 Kabupaten/Kota Jawa Timur</b>
+              </div>
+              <button type="button" onclick="kirimAlertTelegram()" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow-sm transition">
+                Kirim Alert Telegram
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="card p-5">
+              <p class="text-xs font-semibold text-slate-500 uppercase" id="kpiLabelLahan">Total Luas Panen</p>
+              <h3 class="text-2xl font-extrabold text-slate-800 mt-1" id="kpiLahan">-</h3>
+              <p class="text-xs mt-1 font-medium" id="kpiLahanYoY">-</p>
+            </div>
+            <div class="card p-5">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Total Produksi (Ku)</p>
+              <h3 class="text-2xl font-extrabold accent-text mt-1" id="kpiProduksi">-</h3>
+              <p class="text-xs mt-1 font-medium" id="kpiProduksiYoY">-</p>
+            </div>
+            <div class="card p-5">
+              <p class="text-xs font-semibold text-slate-500 uppercase" id="kpiLabelPvt">Rata-rata PVT</p>
+              <h3 class="text-2xl font-extrabold text-slate-800 mt-1" id="kpiPvt">-</h3>
+              <p class="text-xs mt-1 font-medium" id="kpiPvtYoY">-</p>
+            </div>
+            <div class="card p-5">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Sentra Produksi #1</p>
+              <h3 class="text-xl font-extrabold text-slate-800 mt-1 truncate" id="kpiTopWilayah">-</h3>
+              <p class="text-xs mt-1 text-slate-500" id="kpiTopVal">-</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+            <div class="card p-5 lg:col-span-3">
+              <h3 class="font-bold text-slate-800 mb-1" id="topChartTitle">Top 10 Kabupaten/Kota Penghasil Utama</h3>
+              <p class="text-xs text-slate-500 mb-3" id="topChartSub">Peringkat tertinggi di Provinsi Jawa Timur</p>
+              <div id="chartTopKab"></div>
+            </div>
+            <div class="card p-5 lg:col-span-2 flex flex-col">
+              <h3 class="font-bold text-slate-800 mb-1">Leaderboard Top Kabupaten/Kota</h3>
+              <p class="text-xs text-slate-500 mb-3">Kontribusi terhadap total Provinsi Jawa Timur</p>
+              <div id="topKabLeaderboard" class="space-y-2.5 flex-1 overflow-y-auto max-h-[360px] pr-1"></div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <h3 class="font-bold text-slate-800 mb-1">Sebaran Luas Panen, Produksi & PVT (38 Kabupaten/Kota)</h3>
+            <p class="text-xs text-slate-500 mb-3">Perbandingan menyeluruh seluruh wilayah Provinsi Jawa Timur</p>
+            <div id="chartSebaran"></div>
+          </div>
+        </section>
+
+        <!-- ================= MENU 2: DASHBOARD CLUSTERING ================= -->
+        <section id="sec-clustering" class="hidden space-y-6">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-4">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Analisis</label>
+                <select id="clusTahun" onchange="renderClustering()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Jumlah Cluster (K-Means)</label>
+                <select id="clusK" onchange="renderClustering()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold">
+                  <option value="2">2 Cluster</option>
+                  <option value="3" selected>3 Cluster (Tinggi, Sedang, Rendah)</option>
+                  <option value="4">4 Cluster</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Filter Tabel Cluster</label>
+                <select id="clusFilter" onchange="renderClusteringTable()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold">
+                  <option value="ALL">Semua Cluster</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between text-xs">
+              <span class="px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800" title="Mendekati 1 semakin baik">
+                Silhouette: <b id="metricSilhouette">-</b>
+              </span>
+              <span class="px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 font-semibold text-amber-800" title="Davies-Bouldin Index: semakin kecil (mendekati 0) semakin baik">
+                DBI: <b id="metricDbi">-</b>
+              </span>
+              <span class="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 font-semibold text-blue-800" title="Proporsi variansi antar cluster">
+                BSS/TSS: <b id="metricBssTss">-</b>
+              </span>
+            </div>
+          </div>
+
+          <!-- Perbandingan Evaluasi K=2, K=3, K=4 -->
+          <div class="card p-5 overflow-x-auto">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="font-bold text-slate-800">Benchmark Evaluasi K-Means (k = 2 vs 3 vs 4)</h3>
+                <p class="text-xs text-slate-500">Silhouette lebih tinggi = lebih baik | DBI lebih rendah = lebih baik | BSS/TSS lebih tinggi = lebih terpisah</p>
+              </div>
+            </div>
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 uppercase">
+                <tr>
+                  <th class="p-2 border text-center">Jumlah Cluster (k)</th>
+                  <th class="p-2 border text-right">Silhouette Score</th>
+                  <th class="p-2 border text-right">Davies-Bouldin Index (DBI)</th>
+                  <th class="p-2 border text-right">BSS/TSS Ratio (%)</th>
+                  <th class="p-2 border text-center">Status</th>
+                </tr>
+              </thead>
+              <tbody id="clusBenchBody"></tbody>
+            </table>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-5 lg:col-span-2">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h3 class="font-bold text-slate-800">Peta Wilayah K-Means Clustering Provinsi Jawa Timur</h3>
+                  <p class="text-xs text-slate-500">Warna titik menunjukkan Cluster, ukuran lingkaran menunjukkan volume produksi</p>
+                </div>
+                <div id="mapLegend" class="flex flex-wrap gap-2 text-[11px] font-semibold"></div>
+              </div>
+              <div id="mapJatim"></div>
+            </div>
+            <div class="card p-5 flex flex-col">
+              <h3 class="font-bold text-slate-800 mb-1">Karakteristik Cluster (Centroid)</h3>
+              <p class="text-xs text-slate-500 mb-3">Rata-rata Luas Panen, Produksi, dan PVT per cluster</p>
+              <div id="clusterSummaryCards" class="space-y-2.5 flex-1 overflow-y-auto"></div>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <h3 class="font-bold text-slate-800 mb-1">Scatter Plot Hasil K-Means Clustering</h3>
+            <p class="text-xs text-slate-500 mb-3">Pemetaan wilayah berdasarkan Luas Panen/Pohon (Sumbu X) vs Produksi (Sumbu Y)</p>
+            <div id="chartScatter"></div>
+          </div>
+
+          <div class="card p-5 overflow-x-auto">
+            <h3 class="font-bold text-slate-800 mb-3">Daftar Wilayah per Cluster (38 Kabupaten/Kota)</h3>
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 uppercase">
+                <tr>
+                  <th class="p-2.5 border text-center">No</th>
+                  <th class="p-2.5 border">Kabupaten / Kota</th>
+                  <th class="p-2.5 border text-center">Cluster</th>
+                  <th class="p-2.5 border text-right" id="clusThLahan">Luas Panen</th>
+                  <th class="p-2.5 border text-right">Produksi (Ku)</th>
+                  <th class="p-2.5 border text-right">PVT</th>
+                </tr>
+              </thead>
+              <tbody id="clusTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= MENU 3: KOMPARASI DATA (BARU) ================= -->
+        <section id="sec-komparasi" class="hidden space-y-6">
+          <!-- Mode Switcher -->
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnCompModeWil" onclick="setCompMode('wilayah')" class="px-4 py-2 rounded-lg text-xs font-bold transition accent-bg text-white">
+                Bandingkan Antar Wilayah (2 - 4 Kab/Kota)
+              </button>
+              <button type="button" id="btnCompModeKom" onclick="setCompMode('komoditas')" class="px-4 py-2 rounded-lg text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+                Bandingkan Antar Komoditas
+              </button>
+            </div>
+            <div class="text-xs text-slate-500">Analisis perbandingan head-to-head dan tren historis 2016 - 2025</div>
+          </div>
+
+          <!-- PANEL MODE 1: ANTAR WILAYAH -->
+          <div id="compPanelWilayah" class="space-y-6">
+            <div class="card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah 1</label>
+                <select id="compWil1" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah 2</label>
+                <select id="compWil2" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah 3 (Opsional)</label>
+                <select id="compWil3" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah 4 (Opsional)</label>
+                <select id="compWil4" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Metrik Tren</label>
+                <select id="compWilMetrik" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold">
+                  <option value="produksi">Produksi (Ku)</option>
+                  <option value="luasPanen">Luas Panen / Pohon</option>
+                  <option value="pvt">Produktivitas (PVT)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Fokus</label>
+                <select id="compWilTahun" onchange="renderKomparasi()" class="w-full mt-1 px-2.5 py-1.5 text-xs border rounded-lg font-semibold"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="card p-5">
+                <h3 class="font-bold text-slate-800 mb-1">Perbandingan Tren 10 Tahun (2016 - 2025)</h3>
+                <p class="text-xs text-slate-500 mb-3" id="compWilTrendSub">-</p>
+                <div id="chartCompWilTrend"></div>
+              </div>
+              <div class="card p-5">
+                <h3 class="font-bold text-slate-800 mb-1">Perbandingan Head-to-Head Tahun Terpilih</h3>
+                <p class="text-xs text-slate-500 mb-3" id="compWilBarSub">-</p>
+                <div id="chartCompWilBar"></div>
+              </div>
+            </div>
+
+            <div class="card p-5 overflow-x-auto">
+              <h3 class="font-bold text-slate-800 mb-3">Tabel Ringkasan Komparasi Wilayah</h3>
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    <th class="p-2.5 border">Kabupaten / Kota</th>
+                    <th class="p-2.5 border text-right" id="compThLahan">Luas Panen</th>
+                    <th class="p-2.5 border text-right">Produksi (Ku)</th>
+                    <th class="p-2.5 border text-right">PVT</th>
+                    <th class="p-2.5 border text-right">Share Produksi Jatim</th>
+                    <th class="p-2.5 border text-right">Rata-rata 10 Thn (Ku)</th>
+                    <th class="p-2.5 border text-right">Tren YoY (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="compWilTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- PANEL MODE 2: ANTAR KOMODITAS -->
+          <div id="compPanelKomoditas" class="hidden space-y-6">
+            <div class="card p-5 flex flex-wrap items-end gap-4">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah</label>
+                <select id="compKomWilayah" onchange="renderKomparasi()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Fokus</label>
+                <select id="compKomTahun" onchange="renderKomparasi()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="card p-5">
+                <h3 class="font-bold text-slate-800 mb-1">Tren Produksi 4 Komoditas (2016 - 2025)</h3>
+                <p class="text-xs text-slate-500 mb-3" id="compKomTrendSub">-</p>
+                <div id="chartCompKomTrend"></div>
+              </div>
+              <div class="card p-5">
+                <h3 class="font-bold text-slate-800 mb-1">Perbandingan Volume Produksi (Ku) Tahun Terpilih</h3>
+                <p class="text-xs text-slate-500 mb-3" id="compKomBarSub">-</p>
+                <div id="chartCompKomBar"></div>
+              </div>
+            </div>
+
+            <div class="card p-5 overflow-x-auto">
+              <h3 class="font-bold text-slate-800 mb-3">Tabel Perbandingan 4 Komoditas</h3>
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    <th class="p-2.5 border">Komoditas</th>
+                    <th class="p-2.5 border text-right">Luas Panen / Pohon</th>
+                    <th class="p-2.5 border text-right">Produksi (Ku)</th>
+                    <th class="p-2.5 border text-right">PVT</th>
+                    <th class="p-2.5 border text-right">Rata-rata 10 Thn (Ku)</th>
+                    <th class="p-2.5 border text-right">Pertumbuhan YoY (%)</th>
+                  </tr>
+                </thead>
+                <tbody id="compKomTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= MENU 4: FORECASTING (SES) ================= -->
+        <section id="sec-forecast" class="hidden space-y-6">
+          <div class="card p-5 flex flex-wrap items-end gap-4">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase">Wilayah</label>
+              <select id="fcWilayah" onchange="renderForecast()" class="mt-1 px-3 py-2 text-sm border rounded-lg font-semibold"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase">Metrik</label>
+              <select id="fcMetrik" onchange="renderForecast()" class="mt-1 px-3 py-2 text-sm border rounded-lg font-semibold">
+                <option value="produksi">Produksi (Ku)</option>
+                <option value="luasPanen">Luas Panen / Pohon</option>
+                <option value="pvt">Produktivitas (PVT)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase">Alpha: <span id="alphaVal" class="accent-text">0.50</span></label>
+              <div class="flex items-center gap-2 mt-1">
+                <input type="range" id="fcAlpha" min="0.1" max="0.9" step="0.05" value="0.5" oninput="document.getElementById('fcAutoAlpha').checked=false; renderForecast();" class="w-32">
+                <label class="text-xs flex items-center gap-1 cursor-pointer">
+                  <input type="checkbox" id="fcAutoAlpha" checked onchange="renderForecast()"> Auto Optimal
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-500 uppercase">Horizon Prediksi</label>
+              <select id="fcHorizon" onchange="renderForecast()" class="mt-1 px-3 py-2 text-sm border rounded-lg font-semibold">
+                <option value="1">1 Tahun (2026)</option>
+                <option value="2">2 Tahun (2026 - 2027)</option>
+                <option value="3" selected>3 Tahun (2026 - 2028)</option>
+                <option value="5">5 Tahun (2026 - 2030)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div class="card p-4">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Nilai Alpha</p>
+              <h3 class="text-2xl font-extrabold accent-text mt-1" id="fcResAlpha">-</h3>
+            </div>
+            <div class="card p-4">
+              <p class="text-xs font-semibold text-slate-500 uppercase">MAPE (%)</p>
+              <h3 class="text-2xl font-extrabold text-slate-800 mt-1" id="fcResMape">-</h3>
+            </div>
+            <div class="card p-4">
+              <p class="text-xs font-semibold text-slate-500 uppercase">RMSE</p>
+              <h3 class="text-2xl font-extrabold text-slate-800 mt-1" id="fcResRmse">-</h3>
+            </div>
+            <div class="card p-4">
+              <p class="text-xs font-semibold text-slate-500 uppercase">Prediksi Tahun 2026</p>
+              <h3 class="text-2xl font-extrabold text-emerald-600 mt-1" id="fcResNext">-</h3>
+            </div>
+          </div>
+
+          <div class="card p-5">
+            <h3 class="font-bold text-slate-800 mb-1">Grafik Single Exponential Smoothing (Aktual, Fitting, Prediksi & Batas 95%)</h3>
+            <p class="text-xs text-slate-500 mb-3" id="fcChartSubtitle">-</p>
+            <div id="chartForecast"></div>
+          </div>
+
+          <div class="card p-5 overflow-x-auto">
+            <h3 class="font-bold text-slate-800 mb-3">Tabel Detail Aktual, Fitting & Prediksi</h3>
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="bg-slate-100 text-slate-700 uppercase">
+                <tr>
+                  <th class="p-2.5 border">Tahun</th>
+                  <th class="p-2.5 border text-right">Data Aktual</th>
+                  <th class="p-2.5 border text-right">Fitting (SES)</th>
+                  <th class="p-2.5 border text-right">Prediksi</th>
+                  <th class="p-2.5 border text-right">Batas Bawah (95%)</th>
+                  <th class="p-2.5 border text-right">Batas Atas (95%)</th>
+                </tr>
+              </thead>
+              <tbody id="fcTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= MENU 5: LAPORAN PERBANDINGAN 2 TAHUN ================= -->
+        <section id="sec-laporan" class="hidden space-y-5">
+          <div class="card p-4 flex flex-wrap items-center justify-between gap-4 no-print">
+            <div class="flex flex-wrap items-center gap-4">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Pertama (Awal)</label>
+                <select id="lapTahunA" onchange="renderLaporan()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-500 uppercase">Tahun Kedua (Pembanding)</label>
+                <select id="lapTahunB" onchange="renderLaporan()" class="mt-1 px-3 py-1.5 text-sm border rounded-lg font-semibold"></select>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="exportLaporanCSV()" class="px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">
+                Export CSV / Excel
+              </button>
+              <button type="button" onclick="window.print()" class="px-4 py-2 text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white rounded-lg">
+                Cetak / Simpan PDF
+              </button>
+            </div>
+          </div>
+
+          <div class="card p-6 overflow-x-auto">
+            <div class="text-center mb-5 border-b pb-4">
+              <h2 id="lapJudul" class="text-xl font-extrabold text-slate-900 uppercase">Laporan Produksi Cabai di Propinsi Jawa Timur</h2>
+              <p id="lapSubjudul" class="text-sm text-slate-600 mt-1">Perbandingan Kinerja Tahun 2024 dan Tahun 2025</p>
+            </div>
+            <table class="w-full text-xs border-collapse" id="tabelLaporan">
+              <thead class="bg-slate-100 text-slate-800">
+                <tr>
+                  <th rowspan="2" class="p-2 border text-center">No</th>
+                  <th rowspan="2" class="p-2 border text-left">Nama Kabupaten/Kota</th>
+                  <th colspan="3" class="p-2 border text-center bg-blue-50" id="thTahunA">Tahun 2024</th>
+                  <th colspan="3" class="p-2 border text-center bg-emerald-50" id="thTahunB">Tahun 2025</th>
+                  <th colspan="3" class="p-2 border text-center bg-amber-50">Kenaikan / Selisih</th>
+                  <th colspan="3" class="p-2 border text-center bg-purple-50">Kenaikan (%)</th>
+                </tr>
+                <tr class="text-[11px]">
+                  <th class="p-1.5 border text-right lap-lahan-lbl">Luas Panen</th>
+                  <th class="p-1.5 border text-right">Produksi</th>
+                  <th class="p-1.5 border text-right">PVT</th>
+                  <th class="p-1.5 border text-right lap-lahan-lbl">Luas Panen</th>
+                  <th class="p-1.5 border text-right">Produksi</th>
+                  <th class="p-1.5 border text-right">PVT</th>
+                  <th class="p-1.5 border text-right lap-lahan-lbl">Luas Panen</th>
+                  <th class="p-1.5 border text-right">Produksi</th>
+                  <th class="p-1.5 border text-right">PVT</th>
+                  <th class="p-1.5 border text-right">LP (%)</th>
+                  <th class="p-1.5 border text-right">Prod (%)</th>
+                  <th class="p-1.5 border text-right">PVT (%)</th>
+                </tr>
+              </thead>
+              <tbody id="lapTableBody"></tbody>
+              <tfoot id="lapTableFoot" class="font-bold bg-slate-100"></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <!-- ================= MENU 6: MANAJEMEN PEGAWAI (ADMIN ONLY) ================= -->
+        <section id="sec-users" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="card p-5">
+              <h3 class="font-bold text-slate-800 mb-3">Tambah / Edit Hak Akses Pegawai</h3>
+              <div class="space-y-3 text-xs">
+                <div>
+                  <label class="font-semibold text-slate-600">Username</label>
+                  <input type="text" id="uUsername" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Password</label>
+                  <input type="text" id="uPassword" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                </div>
+                <div>
+                  <label class="font-semibold text-slate-600">Nama Lengkap</label>
+                  <input type="text" id="uNama" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="font-semibold text-slate-600">Role</label>
+                    <select id="uRole" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                      <option value="Superuser">Superuser</option>
+                      <option value="Analis" selected>Analis</option>
+                      <option value="Viewer">Viewer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="font-semibold text-slate-600">Status</label>
+                    <select id="uStatus" class="w-full mt-1 px-3 py-2 border rounded-lg">
+                      <option value="Aktif">Aktif</option>
+                      <option value="Nonaktif">Nonaktif</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="pt-2 space-y-1.5 border-t">
+                  <p class="font-semibold text-slate-600">Hak Akses Menu:</p>
+                  <label class="flex items-center gap-2"><input type="checkbox" id="uAksesDash" checked> Dashboard, Clustering & Komparasi</label>
+                  <label class="flex items-center gap-2"><input type="checkbox" id="uAksesFc" checked> Forecasting (SES)</label>
+                  <label class="flex items-center gap-2"><input type="checkbox" id="uAksesLap" checked> Laporan 2 Tahunan</label>
+                </div>
+                <div class="flex gap-2 pt-2">
+                  <button type="button" onclick="handleSaveUser()" class="flex-1 py-2 accent-bg text-white font-semibold rounded-lg">Simpan User</button>
+                  <button type="button" onclick="resetUserForm()" class="px-3 py-2 bg-slate-100 text-slate-700 font-semibold rounded-lg">Reset</button>
+                </div>
+              </div>
+            </div>
+            <div class="card p-5 lg:col-span-2 overflow-x-auto">
+              <h3 class="font-bold text-slate-800 mb-3">Daftar Pegawai & Hak Akses</h3>
+              <table class="w-full text-xs text-left border-collapse">
+                <thead class="bg-slate-100 text-slate-700 uppercase">
+                  <tr>
+                    <th class="p-2.5 border">Username</th>
+                    <th class="p-2.5 border">Nama</th>
+                    <th class="p-2.5 border">Role</th>
+                    <th class="p-2.5 border text-center">Hak Akses</th>
+                    <th class="p-2.5 border text-center">Status</th>
+                    <th class="p-2.5 border text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+<script>
+  var CURRENT_USER = null;
+  var RAW_DATA = [];
+  var KOORDINAT = {};
+  var ACTIVE_KOMODITAS = 'Cabai Rawit';
+  var ACTIVE_MENU = 'dashboard';
+  var COMP_MODE = 'wilayah';
+
+  var mapInstance = null;
+  var mapMarkersLayer = null;
+  var chartTopKab = null;
+  var chartSebaran = null;
+  var chartScatter = null;
+  var chartForecast = null;
+  var chartCompWilTrend = null;
+  var chartCompWilBar = null;
+  var chartCompKomTrend = null;
+  var chartCompKomBar = null;
+
+  var lastClusteredRows = [];
+  var lastLaporanRows = [];
+  var CACHED_USERS = [];
+
+  var CLUSTER_COLORS = ['#10b981', '#f59e0b', '#ef4444', '#6366f1'];
+  var COMP_COLORS = ['#2563eb', '#dc2626', '#10b981', '#9333ea'];
+  var KOM_LIST = ['Cabai Rawit', 'Cabai Besar', 'Bawang Merah', 'Jeruk Siam'];
+  var KOM_ACCENTS = {
+    'Cabai Rawit': '#dc2626',
+    'Cabai Besar': '#e11d48',
+    'Bawang Merah': '#9333ea',
+    'Jeruk Siam': '#ea580c'
+  };
+
+  function showLoader(text) {
+    document.getElementById('loaderText').innerText = text || 'Memuat data...';
+    document.getElementById('loader').classList.remove('hidden');
+  }
+  function hideLoader() {
+    document.getElementById('loader').classList.add('hidden');
+  }
+  function fmtNum(val, dec) {
+    if (dec === undefined) dec = 2;
+    return Number(val || 0).toLocaleString('id-ID', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+
+  // 1. LOGIN & RBAC
+  function handleLogin() {
+    var u = document.getElementById('loginUser').value.trim();
+    var p = document.getElementById('loginPass').value.trim();
+    var errBox = document.getElementById('loginError');
+    if (!u || !p) {
+      errBox.innerText = 'Username dan Password wajib diisi.';
+      errBox.classList.remove('hidden');
+      return;
+    }
+    errBox.classList.add('hidden');
+    showLoader('Memverifikasi akun...');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.success) {
+          hideLoader();
+          errBox.innerText = res ? res.message : 'Gagal menghubungi server.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        CURRENT_USER = res.user;
+        initAfterLogin();
+      })
+      .withFailureHandler(function(err) {
+        hideLoader();
+        errBox.innerText = 'Error Server: ' + err.message;
+        errBox.classList.remove('hidden');
+      })
+      .authenticateUser(u, p);
+  }
+
+  function initAfterLogin() {
+    document.getElementById('userDisplayName').innerText = CURRENT_USER.nama;
+    document.getElementById('userDisplayRole').innerText = CURRENT_USER.role + ' (' + CURRENT_USER.username + ')';
+
+    document.getElementById('navDashboard').classList.toggle('hidden', !CURRENT_USER.aksesDashboard);
+    document.getElementById('navClustering').classList.toggle('hidden', !CURRENT_USER.aksesDashboard);
+    document.getElementById('navKomparasi').classList.toggle('hidden', !CURRENT_USER.aksesDashboard);
+    document.getElementById('navForecast').classList.toggle('hidden', !CURRENT_USER.aksesForecasting);
+    document.getElementById('navLaporan').classList.toggle('hidden', !CURRENT_USER.aksesLaporan);
+    document.getElementById('navUsers').classList.toggle('hidden', CURRENT_USER.role !== 'Superuser');
+
+    showLoader('Mengunduh dataset 2016 - 2025...');
+    google.script.run
+      .withSuccessHandler(function(data) {
+        RAW_DATA = data.produksi || [];
+        KOORDINAT = data.koordinat || {};
+        populateDropdowns();
+        document.getElementById('loginPage').classList.add('hidden');
+        document.getElementById('appShell').classList.remove('hidden');
+        setKomoditas('Cabai Rawit', false);
+        if (CURRENT_USER.aksesDashboard) switchMenu('dashboard');
+        else if (CURRENT_USER.aksesForecasting) switchMenu('forecast');
+        else if (CURRENT_USER.aksesLaporan) switchMenu('laporan');
+        hideLoader();
+      })
+      .withFailureHandler(function(err) {
+        hideLoader();
+        alert('Gagal memuat dataset: ' + err.message);
+      })
+      .getInitialDataset();
+  }
+
+  function logout() {
+    CURRENT_USER = null;
+    document.getElementById('appShell').classList.add('hidden');
+    document.getElementById('loginPage').classList.remove('hidden');
+    document.getElementById('loginPass').value = '';
+  }
+
+  function populateDropdowns() {
+    var yearSet = {};
+    RAW_DATA.forEach(function(d) { yearSet[d.tahun] = true; });
+    var years = Object.keys(yearSet).map(Number).sort(function(a, b) { return b - a; });
+
+    var yearSelects = ['dashTahun', 'clusTahun', 'lapTahunA', 'lapTahunB', 'compWilTahun', 'compKomTahun'];
+    yearSelects.forEach(function(id) {
+      var el = document.getElementById(id);
+      el.innerHTML = '';
+      years.forEach(function(y) {
+        el.innerHTML += '<option value="' + y + '">' + y + '</option>';
+      });
+    });
+
+    document.getElementById('dashTahun').value = years[0];
+    document.getElementById('clusTahun').value = years[0];
+    document.getElementById('compWilTahun').value = years[0];
+    document.getElementById('compKomTahun').value = years[0];
+    document.getElementById('lapTahunA').value = years[1] || years[0];
+    document.getElementById('lapTahunB').value = years[0];
+
+    var kabMap = {};
+    RAW_DATA.forEach(function(d) { kabMap[d.kode] = d.kabKota; });
+    var kabKeys = Object.keys(kabMap).sort();
+
+    // Dropdown Forecasting & Komparasi Komoditas
+    var fcWil = document.getElementById('fcWilayah');
+    var compKomWil = document.getElementById('compKomWilayah');
+    fcWil.innerHTML = '<option value="ALL">Seluruh Provinsi Jawa Timur (Total)</option>';
+    compKomWil.innerHTML = '<option value="ALL">Seluruh Provinsi Jawa Timur (Total)</option>';
+    kabKeys.forEach(function(kode) {
+      var opt = '<option value="' + kode + '">' + kabMap[kode] + '</option>';
+      fcWil.innerHTML += opt;
+      compKomWil.innerHTML += opt;
+    });
+
+    // Dropdown Komparasi Antar Wilayah (4 slot)
+    var w1 = document.getElementById('compWil1');
+    var w2 = document.getElementById('compWil2');
+    var w3 = document.getElementById('compWil3');
+    var w4 = document.getElementById('compWil4');
+    w1.innerHTML = '';
+    w2.innerHTML = '';
+    w3.innerHTML = '<option value="">-- Tidak Dipilih --</option>';
+    w4.innerHTML = '<option value="">-- Tidak Dipilih --</option>';
+    kabKeys.forEach(function(kode) {
+      var opt = '<option value="' + kode + '">' + kabMap[kode] + '</option>';
+      w1.innerHTML += opt;
+      w2.innerHTML += opt;
+      w3.innerHTML += opt;
+      w4.innerHTML += opt;
+    });
+    if (kabKeys.length >= 3) {
+      w1.value = kabMap['3507'] ? '3507' : kabKeys[0];
+      w2.value = kabMap['3506'] ? '3506' : kabKeys[1];
+      w3.value = kabMap['3505'] ? '3505' : kabKeys[2];
+    }
+  }
+
+  function setKomoditas(kom, rerender) {
+    if (rerender === undefined) rerender = true;
+    ACTIVE_KOMODITAS = kom;
+    document.body.className = 'theme-' + kom.toLowerCase().replace(/\s+/g, '-');
+    var pills = document.querySelectorAll('.kom-pill');
+    for (var i = 0; i < pills.length; i++) {
+      var btn = pills[i];
+      var isAct = btn.getAttribute('data-kom') === kom;
+      btn.className = 'kom-pill px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ' +
+        (isAct ? 'accent-bg text-white border-transparent shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50');
+    }
+    if (rerender) refreshActiveMenu();
+  }
+
+  function switchMenu(menu) {
+    ACTIVE_MENU = menu;
+    var menus = ['dashboard', 'clustering', 'komparasi', 'forecast', 'laporan', 'users'];
+    menus.forEach(function(m) {
+      document.getElementById('sec-' + m).classList.toggle('hidden', m !== menu);
+      var nav = document.getElementById('nav' + m.charAt(0).toUpperCase() + m.slice(1));
+      if (nav) nav.classList.toggle('active', m === menu);
+    });
+    var titles = {
+      dashboard: ['Dashboard Utama Monitoring Produksi', 'Ringkasan KPI, Top Kabupaten/Kota, dan sebaran 38 wilayah Jawa Timur'],
+      clustering: ['Analisis K-Means Clustering & Peta Jawa Timur', 'Pengelompokan sentra produksi dengan evaluasi Silhouette, DBI & BSS/TSS'],
+      komparasi: ['Komparasi Data Antar Wilayah & Komoditas', 'Perbandingan head-to-head dan tren historis 2016 - 2025'],
+      forecast: ['Forecasting Produksi (Single Exponential Smoothing)', 'Prediksi tren tahunan dengan interval kepercayaan 95%'],
+      laporan: ['Laporan Perbandingan Kinerja Dua Tahun', 'Evaluasi kenaikan Luas Panen, Produksi, dan PVT'],
+      users: ['Manajemen Pegawai & Hak Akses', 'Panel Administrator (Superuser)']
+    };
+    document.getElementById('pageTitle').innerText = titles[menu][0];
+    document.getElementById('pageSubtitle').innerText = titles[menu][1];
+    refreshActiveMenu();
+  }
+
+  function refreshActiveMenu() {
+    if (ACTIVE_MENU === 'dashboard') renderDashboard();
+    else if (ACTIVE_MENU === 'clustering') renderClustering();
+    else if (ACTIVE_MENU === 'komparasi') renderKomparasi();
+    else if (ACTIVE_MENU === 'forecast') renderForecast();
+    else if (ACTIVE_MENU === 'laporan') renderLaporan();
+    else if (ACTIVE_MENU === 'users') loadUsersTable();
+  }
+
+  // 2. DASHBOARD UTAMA + TOP KABUPATEN/KOTA
+  function renderDashboard() {
+    var tahun = Number(document.getElementById('dashTahun').value);
+    var sortBy = document.getElementById('dashSort').value;
+    var topN = Number(document.getElementById('dashTopN').value);
+    var rows = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS && d.tahun === tahun; });
+    var prevRows = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS && d.tahun === (tahun - 1); });
+    if (!rows.length) return;
+
+    var satuanLahan = rows[0].satuanLahan;
+    var isPohon = satuanLahan === 'Pohon';
+
+    var totLahan = rows.reduce(function(s, r) { return s + r.luasPanen; }, 0);
+    var totProd = rows.reduce(function(s, r) { return s + r.produksi; }, 0);
+    var avgPvt = totLahan > 0 ? totProd / totLahan : 0;
+
+    var prevLahan = prevRows.reduce(function(s, r) { return s + r.luasPanen; }, 0);
+    var prevProd = prevRows.reduce(function(s, r) { return s + r.produksi; }, 0);
+    var prevPvt = prevLahan > 0 ? prevProd / prevLahan : 0;
+
+    function yoyHtml(curr, prev) {
+      if (!prev) return '<span class="text-slate-400">Data tahun sebelumnya tidak tersedia</span>';
+      var pct = ((curr - prev) / prev) * 100;
+      var cls = pct >= 0 ? 'text-emerald-600' : 'text-red-600';
+      var arrow = pct >= 0 ? '+' : '-';
+      return '<span class="' + cls + '">' + arrow + Math.abs(pct).toFixed(2) + '% vs ' + (tahun - 1) + '</span>';
+    }
+
+    document.getElementById('kpiLabelLahan').innerText = isPohon ? 'Tanaman Menghasilkan (Pohon)' : 'Total Luas Panen (Ha)';
+    document.getElementById('kpiLabelPvt').innerText = isPohon ? 'Rata-rata PVT (Ku/Pohon)' : 'Rata-rata PVT (Ku/Ha)';
+    document.getElementById('kpiLahan').innerText = fmtNum(totLahan, isPohon ? 0 : 2);
+    document.getElementById('kpiProduksi').innerText = fmtNum(totProd, 2);
+    document.getElementById('kpiPvt').innerText = fmtNum(avgPvt, 2);
+    document.getElementById('kpiLahanYoY').innerHTML = yoyHtml(totLahan, prevLahan);
+    document.getElementById('kpiProduksiYoY').innerHTML = yoyHtml(totProd, prevProd);
+    document.getElementById('kpiPvtYoY').innerHTML = yoyHtml(avgPvt, prevPvt);
+
+    var topProdRow = rows.slice().sort(function(a, b) { return b.produksi - a.produksi; })[0];
+    document.getElementById('kpiTopWilayah').innerText = topProdRow.kabKota;
+    document.getElementById('kpiTopVal').innerText = fmtNum(topProdRow.produksi, 2) + ' Ku (' + ((topProdRow.produksi / (totProd || 1)) * 100).toFixed(1) + '% Jatim)';
+
+    var sorted = rows.slice().sort(function(a, b) { return b[sortBy] - a[sortBy]; });
+    var topRows = sorted.slice(0, topN);
+    var metrikLabel = sortBy === 'produksi' ? 'Produksi (Ku)' :
+      (sortBy === 'luasPanen' ? (isPohon ? 'Tanaman Menghasilkan (Pohon)' : 'Luas Panen (Ha)') : 'PVT (Ku/' + satuanLahan + ')');
+    var accentHex = KOM_ACCENTS[ACTIVE_KOMODITAS] || '#059669';
+
+    document.getElementById('topChartTitle').innerText = 'Top ' + topN + ' Kabupaten/Kota - ' + metrikLabel;
+    document.getElementById('topChartSub').innerText = ACTIVE_KOMODITAS + ' Tahun ' + tahun + ' (Provinsi Jawa Timur)';
+
+    var optTop = {
+      series: [{ name: metrikLabel, data: topRows.map(function(r) { return r[sortBy]; }) }],
+      chart: { type: 'bar', height: 340, toolbar: { show: false } },
+      plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: '65%' } },
+      colors: [accentHex],
+      dataLabels: { enabled: true, formatter: function(v) { return fmtNum(v, sortBy === 'pvt' ? 2 : 0); }, style: { fontSize: '10px' } },
+      xaxis: { categories: topRows.map(function(r) { return r.kabKota; }), labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: { y: { formatter: function(v) { return fmtNum(v, 2); } } }
+    };
+    if (chartTopKab) chartTopKab.destroy();
+    chartTopKab = new ApexCharts(document.querySelector('#chartTopKab'), optTop);
+    chartTopKab.render();
+
+    var lbEl = document.getElementById('topKabLeaderboard');
+    lbEl.innerHTML = '';
+    var denom = sortBy === 'produksi' ? totProd : (sortBy === 'luasPanen' ? totLahan : (topRows[0] ? topRows[0].pvt : 1));
+    topRows.forEach(function(r, idx) {
+      var rank = idx + 1;
+      var badgeStyle = rank === 1 ? 'bg-amber-400 text-amber-950' :
+        (rank === 2 ? 'bg-slate-300 text-slate-800' :
+        (rank === 3 ? 'bg-orange-300 text-orange-950' : 'bg-slate-100 text-slate-600'));
+      var val = r[sortBy];
+      var pctShare = denom > 0 ? (val / denom) * 100 : 0;
+      var barW = sortBy === 'pvt' ? Math.min(100, pctShare) : Math.min(100, pctShare * 2.5);
+      var shareText = sortBy === 'pvt' ? ('PVT: ' + fmtNum(r.pvt, 2)) : (pctShare.toFixed(1) + '% dari Jatim');
+      var unitTxt = sortBy === 'produksi' ? 'Ku' : (sortBy === 'luasPanen' ? satuanLahan : ('Ku/' + satuanLahan));
+      lbEl.innerHTML +=
+        '<div class="p-2.5 rounded-xl border border-slate-100 bg-slate-50">' +
+          '<div class="flex items-center justify-between gap-2">' +
+            '<div class="flex items-center gap-2.5 min-w-0">' +
+              '<span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ' + badgeStyle + '">' + rank + '</span>' +
+              '<div class="truncate">' +
+                '<div class="text-xs font-bold text-slate-800 truncate">' + r.kabKota + '</div>' +
+                '<div class="text-[10px] text-slate-500">' + shareText + '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="text-right shrink-0">' +
+              '<div class="text-xs font-extrabold text-slate-800">' + fmtNum(val, sortBy === 'pvt' ? 2 : 0) + '</div>' +
+              '<div class="text-[10px] text-slate-400">' + unitTxt + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="w-full bg-slate-200 h-1.5 rounded-full mt-2 overflow-hidden">' +
+            '<div class="h-1.5 rounded-full" style="width:' + barW.toFixed(1) + '%; background:' + accentHex + '"></div>' +
+          '</div>' +
+        '</div>';
+    });
+
+    var optSebaran = {
+      series: [
+        { name: 'Produksi (Ku)', type: 'column', data: sorted.map(function(r) { return r.produksi; }) },
+        { name: isPohon ? 'Pohon Menghasilkan' : 'Luas Panen (Ha)', type: 'column', data: sorted.map(function(r) { return r.luasPanen; }) },
+        { name: 'PVT (Ku/' + satuanLahan + ')', type: 'line', data: sorted.map(function(r) { return r.pvt; }) }
+      ],
+      chart: { height: 380, type: 'line', toolbar: { show: true } },
+      stroke: { width: [0, 0, 3], curve: 'smooth' },
+      colors: ['#0f766e', '#94a3b8', '#f59e0b'],
+      xaxis: { categories: sorted.map(function(r) { return r.kabKota; }), labels: { rotate: -45, style: { fontSize: '10px' } } },
+      yaxis: [
+        { title: { text: 'Produksi & Lahan' }, labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+        { opposite: true, title: { text: 'PVT (Ku/' + satuanLahan + ')' }, labels: { formatter: function(v) { return fmtNum(v, 1); } } }
+      ],
+      tooltip: { shared: true, intersect: false }
+    };
+    if (chartSebaran) chartSebaran.destroy();
+    chartSebaran = new ApexCharts(document.querySelector('#chartSebaran'), optSebaran);
+    chartSebaran.render();
+  }
+
+  // 3. DASHBOARD CLUSTERING (K-MEANS + SILHOUETTE + DBI + BSS/TSS + PETA)
+  function runKMeans(rows, k) {
+    var features = rows.map(function(r) { return [r.luasPanen, r.produksi, r.pvt]; });
+    var n = features.length;
+    var dim = 3;
+    var means = [0, 0, 0];
+    var stds = [0, 0, 0];
+    for (var j = 0; j < dim; j++) {
+      var sum = 0;
+      for (var i = 0; i < n; i++) sum += features[i][j];
+      means[j] = sum / n;
+      var sq = 0;
+      for (var i2 = 0; i2 < n; i2++) sq += Math.pow(features[i2][j] - means[j], 2);
+      stds[j] = Math.sqrt(sq / n) || 1;
+    }
+
+    var norm = features.map(function(f) {
+      return [(f[0] - means[0]) / stds[0], (f[1] - means[1]) / stds[1], (f[2] - means[2]) / stds[2]];
+    });
+
+    var sortedIdx = rows.map(function(r, i) { return { i: i, v: r.produksi }; })
+      .sort(function(a, b) { return b.v - a.v; })
+      .map(function(x) { return x.i; });
+
+    var centroids = [];
+    for (var c = 0; c < k; c++) {
+      var idx = sortedIdx[Math.floor((c + 0.5) * n / k)];
+      centroids.push(norm[idx].slice());
+    }
+
+    var labels = new Array(n).fill(0);
+    function dist(a, b) {
+      return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2));
+    }
+
+    for (var iter = 0; iter < 50; iter++) {
+      var changed = false;
+      for (var i3 = 0; i3 < n; i3++) {
+        var bestC = 0, bestD = Infinity;
+        for (var c2 = 0; c2 < k; c2++) {
+          var d = dist(norm[i3], centroids[c2]);
+          if (d < bestD) { bestD = d; bestC = c2; }
+        }
+        if (labels[i3] !== bestC) { labels[i3] = bestC; changed = true; }
+      }
+      if (!changed) break;
+      for (var c3 = 0; c3 < k; c3++) {
+        var pts = norm.filter(function(_, idx2) { return labels[idx2] === c3; });
+        if (pts.length > 0) {
+          for (var j2 = 0; j2 < dim; j2++) {
+            var s2 = 0;
+            for (var p = 0; p < pts.length; p++) s2 += pts[p][j2];
+            centroids[c3][j2] = s2 / pts.length;
+          }
+        }
+      }
+    }
+
+    // Urutkan cluster 0 = Produksi tertinggi -> k-1 = Terendah
+    var clusterStats = [];
+    for (var c4 = 0; c4 < k; c4++) {
+      var members = rows.filter(function(_, idx3) { return labels[idx3] === c4; });
+      var avgProd = members.length ? members.reduce(function(s, r) { return s + r.produksi; }, 0) / members.length : 0;
+      clusterStats.push({ oldC: c4, avgProd: avgProd });
+    }
+    clusterStats.sort(function(a, b) { return b.avgProd - a.avgProd; });
+    var remap = {};
+    clusterStats.forEach(function(st, newIdx) { remap[st.oldC] = newIdx; });
+    labels = labels.map(function(l) { return remap[l]; });
+
+    // Hitung Centroid Akhir, BSS/TSS, dan Intra-cluster Scatter (S_c) untuk DBI
+    var tss = 0, wss = 0;
+    for (var i4 = 0; i4 < n; i4++) tss += Math.pow(dist(norm[i4], [0, 0, 0]), 2);
+
+    var finalCentroids = [];
+    var scatterS = [];
+    var clusterCounts = [];
+    for (var c5 = 0; c5 < k; c5++) {
+      var pts2 = norm.filter(function(_, idx4) { return labels[idx4] === c5; });
+      clusterCounts.push(pts2.length);
+      var cent = [0, 1, 2].map(function(j3) {
+        return pts2.length ? pts2.reduce(function(s, p) { return s + p[j3]; }, 0) / pts2.length : 0;
+      });
+      finalCentroids.push(cent);
+      var distSum = 0;
+      pts2.forEach(function(p) {
+        var dp = dist(p, cent);
+        wss += dp * dp;
+        distSum += dp;
+      });
+      scatterS.push(pts2.length > 0 ? distSum / pts2.length : 0);
+    }
+    var bssTss = tss > 0 ? ((tss - wss) / tss) * 100 : 0;
+
+    // Davies-Bouldin Index (DBI)
+    var dbiSum = 0;
+    var activeClusters = 0;
+    for (var ci = 0; ci < k; ci++) {
+      if (clusterCounts[ci] === 0) continue;
+      activeClusters++;
+      var maxR = 0;
+      for (var cj = 0; cj < k; cj++) {
+        if (ci === cj || clusterCounts[cj] === 0) continue;
+        var mij = dist(finalCentroids[ci], finalCentroids[cj]);
+        if (mij > 0) {
+          var rij = (scatterS[ci] + scatterS[cj]) / mij;
+          if (rij > maxR) maxR = rij;
+        }
+      }
+      dbiSum += maxR;
+    }
+    var dbi = activeClusters > 0 ? dbiSum / activeClusters : 0;
+
+    // Silhouette Score
+    var silSum = 0;
+    for (var i5 = 0; i5 < n; i5++) {
+      var myC = labels[i5];
+      var same = norm.filter(function(_, idx5) { return idx5 !== i5 && labels[idx5] === myC; });
+      var a = same.length ? same.reduce(function(s, p) { return s + dist(norm[i5], p); }, 0) / same.length : 0;
+      var b = Infinity;
+      for (var c6 = 0; c6 < k; c6++) {
+        if (c6 === myC) continue;
+        var other = norm.filter(function(_, idx6) { return labels[idx6] === c6; });
+        if (other.length) {
+          var avgD = other.reduce(function(s, p) { return s + dist(norm[i5], p); }, 0) / other.length;
+          if (avgD < b) b = avgD;
+        }
+      }
+      silSum += (b === Infinity || Math.max(a, b) === 0) ? 0 : (b - a) / Math.max(a, b);
+    }
+
+    return { labels: labels, silhouette: silSum / n, dbi: dbi, bssTss: bssTss };
+  }
+
+  function renderClustering() {
+    var tahun = Number(document.getElementById('clusTahun').value);
+    var k = Number(document.getElementById('clusK').value);
+    var rows = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS && d.tahun === tahun; });
+    if (!rows.length) return;
+
+    var satuanLahan = rows[0].satuanLahan;
+    var isPohon = satuanLahan === 'Pohon';
+    document.getElementById('clusThLahan').innerText = isPohon ? 'Pohon Menghasilkan' : 'Luas Panen (Ha)';
+
+    // Benchmark k = 2, 3, 4
+    var benchResults = [2, 3, 4].map(function(kv) {
+      var r = runKMeans(rows, kv);
+      return { k: kv, silhouette: r.silhouette, dbi: r.dbi, bssTss: r.bssTss, res: r };
+    });
+    var bestSil = Math.max.apply(null, benchResults.map(function(x) { return x.silhouette; }));
+    var bestDbi = Math.min.apply(null, benchResults.map(function(x) { return x.dbi; }));
+
+    var benchBody = document.getElementById('clusBenchBody');
+    benchBody.innerHTML = '';
+    benchResults.forEach(function(item) {
+      var isActive = item.k === k;
+      var silBadge = item.silhouette === bestSil ? ' <span class="text-[10px] px-1.5 py-0.5 bg-emerald-100 text-emerald-700 rounded font-bold">Terbaik</span>' : '';
+      var dbiBadge = item.dbi === bestDbi ? ' <span class="text-[10px] px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-bold">Terbaik</span>' : '';
+      benchBody.innerHTML +=
+        '<tr class="' + (isActive ? 'bg-blue-50 font-bold' : 'hover:bg-slate-50') + '">' +
+          '<td class="p-2 border text-center">k = ' + item.k + '</td>' +
+          '<td class="p-2 border text-right">' + item.silhouette.toFixed(3) + silBadge + '</td>' +
+          '<td class="p-2 border text-right">' + item.dbi.toFixed(3) + dbiBadge + '</td>' +
+          '<td class="p-2 border text-right">' + item.bssTss.toFixed(1) + '%</td>' +
+          '<td class="p-2 border text-center">' + (isActive ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-blue-600 text-white">Aktif</span>' : '<span class="text-slate-400">Pembanding</span>') + '</td>' +
+        '</tr>';
+    });
+
+    var km = benchResults.filter(function(x) { return x.k === k; })[0].res;
+    document.getElementById('metricSilhouette').innerText = km.silhouette.toFixed(3);
+    document.getElementById('metricDbi').innerText = km.dbi.toFixed(3);
+    document.getElementById('metricBssTss').innerText = km.bssTss.toFixed(1) + '%';
+
+    var clusterNames = k === 2 ? ['Cluster 1 (Tinggi)', 'Cluster 2 (Rendah)'] :
+      (k === 3 ? ['Cluster 1 (Tinggi)', 'Cluster 2 (Sedang)', 'Cluster 3 (Rendah)'] :
+      ['Cluster 1 (Sangat Tinggi)', 'Cluster 2 (Tinggi)', 'Cluster 3 (Sedang)', 'Cluster 4 (Rendah)']);
+
+    lastClusteredRows = rows.map(function(r, i) {
+      return Object.assign({}, r, { cluster: km.labels[i], clusterName: clusterNames[km.labels[i]] });
+    });
+
+    var filterEl = document.getElementById('clusFilter');
+    filterEl.innerHTML = '<option value="ALL">Semua Cluster (38 Kab/Kota)</option>';
+    for (var cf = 0; cf < k; cf++) {
+      filterEl.innerHTML += '<option value="' + cf + '">' + clusterNames[cf] + '</option>';
+    }
+
+    var summaryEl = document.getElementById('clusterSummaryCards');
+    var legendEl = document.getElementById('mapLegend');
+    summaryEl.innerHTML = '';
+    legendEl.innerHTML = '';
+    for (var c = 0; c < k; c++) {
+      var mem = lastClusteredRows.filter(function(r) { return r.cluster === c; });
+      var cLahan = mem.length ? mem.reduce(function(s, r) { return s + r.luasPanen; }, 0) / mem.length : 0;
+      var cProd = mem.length ? mem.reduce(function(s, r) { return s + r.produksi; }, 0) / mem.length : 0;
+      var cPvt = mem.length ? mem.reduce(function(s, r) { return s + r.pvt; }, 0) / mem.length : 0;
+      var color = CLUSTER_COLORS[c];
+
+      legendEl.innerHTML += '<span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full inline-block" style="background:' + color + '"></span>' + clusterNames[c] + '</span>';
+      summaryEl.innerHTML +=
+        '<div class="p-3 rounded-xl border border-slate-200 bg-slate-50" style="border-left: 4px solid ' + color + '">' +
+          '<div class="flex justify-between items-center mb-1">' +
+            '<span class="font-bold text-xs text-slate-800">' + clusterNames[c] + '</span>' +
+            '<span class="px-2 py-0.5 text-[10px] font-bold rounded-full text-white" style="background:' + color + '">' + mem.length + ' Wilayah</span>' +
+          '</div>' +
+          '<div class="grid grid-cols-3 gap-1 text-[11px] text-slate-600 mt-1.5">' +
+            '<div><span class="block text-[10px] text-slate-400">Avg ' + satuanLahan + '</span><b>' + fmtNum(cLahan, 1) + '</b></div>' +
+            '<div><span class="block text-[10px] text-slate-400">Avg Prod</span><b>' + fmtNum(cProd, 0) + '</b></div>' +
+            '<div><span class="block text-[10px] text-slate-400">Avg PVT</span><b>' + fmtNum(cPvt, 2) + '</b></div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    if (!mapInstance) {
+      mapInstance = L.map('mapJatim').setView([-7.65, 112.65], 8);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: 'OpenStreetMap' }).addTo(mapInstance);
+      mapMarkersLayer = L.layerGroup().addTo(mapInstance);
+    }
+    setTimeout(function() { mapInstance.invalidateSize(); }, 250);
+    mapMarkersLayer.clearLayers();
+
+    var maxProd = Math.max.apply(null, lastClusteredRows.map(function(r) { return r.produksi; }).concat([1]));
+    lastClusteredRows.forEach(function(r) {
+      var krd = KOORDINAT[r.kode];
+      if (!krd) return;
+      var radius = 7 + Math.sqrt(r.produksi / maxProd) * 20;
+      var color = CLUSTER_COLORS[r.cluster];
+      var popupHtml =
+        '<div style="font-family:Inter,sans-serif;font-size:12px;">' +
+          '<b style="font-size:13px;">' + r.kabKota + '</b><br>' +
+          '<span style="display:inline-block;padding:1px 6px;border-radius:4px;background:' + color + ';color:#fff;font-size:10px;margin:3px 0;">' + r.clusterName + '</span><br>' +
+          '<b>' + (isPohon ? 'Tanaman Menghasilkan' : 'Luas Panen') + ':</b> ' + fmtNum(r.luasPanen) + ' ' + satuanLahan + '<br>' +
+          '<b>Produksi:</b> ' + fmtNum(r.produksi) + ' Ku<br>' +
+          '<b>PVT:</b> ' + fmtNum(r.pvt) + ' Ku/' + satuanLahan +
+        '</div>';
+      L.circleMarker([krd.lat, krd.lng], {
+        radius: radius, fillColor: color, color: '#ffffff', weight: 1.5, opacity: 1, fillOpacity: 0.85
+      }).bindPopup(popupHtml).addTo(mapMarkersLayer);
+    });
+
+    var scatterSeries = [];
+    for (var c7 = 0; c7 < k; c7++) {
+      scatterSeries.push({
+        name: clusterNames[c7],
+        data: lastClusteredRows.filter(function(r) { return r.cluster === c7; }).map(function(r) {
+          return { x: r.luasPanen, y: r.produksi, kab: r.kabKota };
+        })
+      });
+    }
+    var optScatter = {
+      series: scatterSeries,
+      chart: { height: 330, type: 'scatter', zoom: { enabled: true } },
+      colors: CLUSTER_COLORS.slice(0, k),
+      xaxis: { title: { text: isPohon ? 'Tanaman Menghasilkan (Pohon)' : 'Luas Panen (Ha)' }, labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      yaxis: { title: { text: 'Produksi (Ku)' }, labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: {
+        custom: function(opts) {
+          var pt = opts.w.config.series[opts.seriesIndex].data[opts.dataPointIndex];
+          return '<div class="p-2 text-xs bg-white border rounded shadow"><b>' + pt.kab + '</b><br>Lahan: ' + fmtNum(pt.x) + '<br>Produksi: ' + fmtNum(pt.y) + ' Ku</div>';
+        }
+      }
+    };
+    if (chartScatter) chartScatter.destroy();
+    chartScatter = new ApexCharts(document.querySelector('#chartScatter'), optScatter);
+    chartScatter.render();
+
+    renderClusteringTable();
+  }
+
+  function renderClusteringTable() {
+    var flt = document.getElementById('clusFilter').value;
+    var filtered = lastClusteredRows.filter(function(r) { return flt === 'ALL' || String(r.cluster) === flt; })
+      .sort(function(a, b) { return a.cluster - b.cluster || b.produksi - a.produksi; });
+    var tbody = document.getElementById('clusTableBody');
+    tbody.innerHTML = '';
+    filtered.forEach(function(r, idx) {
+      var color = CLUSTER_COLORS[r.cluster];
+      tbody.innerHTML +=
+        '<tr class="hover:bg-slate-50">' +
+          '<td class="p-2 border text-center">' + (idx + 1) + '</td>' +
+          '<td class="p-2 border font-semibold">' + r.kabKota + '</td>' +
+          '<td class="p-2 border text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold text-white" style="background:' + color + '">' + r.clusterName + '</span></td>' +
+          '<td class="p-2 border text-right">' + fmtNum(r.luasPanen) + '</td>' +
+          '<td class="p-2 border text-right font-semibold">' + fmtNum(r.produksi) + '</td>' +
+          '<td class="p-2 border text-right">' + fmtNum(r.pvt) + '</td>' +
+        '</tr>';
+    });
+  }
+
+  // 4. KOMPARASI DATA (WILAYAH & KOMODITAS)
+  function setCompMode(mode) {
+    COMP_MODE = mode;
+    var isWil = mode === 'wilayah';
+    document.getElementById('compPanelWilayah').classList.toggle('hidden', !isWil);
+    document.getElementById('compPanelKomoditas').classList.toggle('hidden', isWil);
+    document.getElementById('btnCompModeWil').className = 'px-4 py-2 rounded-lg text-xs font-bold transition ' + (isWil ? 'accent-bg text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+    document.getElementById('btnCompModeKom').className = 'px-4 py-2 rounded-lg text-xs font-bold transition ' + (!isWil ? 'accent-bg text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200');
+    renderKomparasi();
+  }
+
+  function renderKomparasi() {
+    if (COMP_MODE === 'wilayah') renderKomparasiWilayah();
+    else renderKomparasiKomoditas();
+  }
+
+  function renderKomparasiWilayah() {
+    var rawIds = [
+      document.getElementById('compWil1').value,
+      document.getElementById('compWil2').value,
+      document.getElementById('compWil3').value,
+      document.getElementById('compWil4').value
+    ].filter(Boolean);
+    var selectedCodes = [];
+    rawIds.forEach(function(id) { if (selectedCodes.indexOf(id) === -1) selectedCodes.push(id); });
+    if (!selectedCodes.length) return;
+
+    var metrik = document.getElementById('compWilMetrik').value;
+    var tahun = Number(document.getElementById('compWilTahun').value);
+
+    var yearSet = {};
+    RAW_DATA.forEach(function(d) { yearSet[d.tahun] = true; });
+    var years = Object.keys(yearSet).map(Number).sort(function(a, b) { return a - b; });
+
+    var komData = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS; });
+    var sampleRow = komData[0];
+    var satuanLahan = sampleRow ? sampleRow.satuanLahan : 'Ha';
+    var isPohon = satuanLahan === 'Pohon';
+    document.getElementById('compThLahan').innerText = isPohon ? 'Pohon Menghasilkan' : 'Luas Panen (Ha)';
+
+    var metrikLabel = metrik === 'produksi' ? 'Produksi (Ku)' :
+      (metrik === 'luasPanen' ? (isPohon ? 'Tanaman Menghasilkan (Pohon)' : 'Luas Panen (Ha)') : 'PVT (Ku/' + satuanLahan + ')');
+    document.getElementById('compWilTrendSub').innerText = ACTIVE_KOMODITAS + ' - Metrik: ' + metrikLabel;
+    document.getElementById('compWilBarSub').innerText = ACTIVE_KOMODITAS + ' - Tahun ' + tahun;
+
+    var totJatimTahun = komData.filter(function(d) { return d.tahun === tahun; })
+      .reduce(function(s, r) { return s + r.produksi; }, 0);
+
+    var trendSeries = [];
+    var barNames = [];
+    var barProd = [];
+    var barLahan = [];
+    var tbody = document.getElementById('compWilTableBody');
+    tbody.innerHTML = '';
+
+    selectedCodes.forEach(function(kode) {
+      var wRows = komData.filter(function(d) { return d.kode === kode; });
+      if (!wRows.length) return;
+      var nama = wRows[0].kabKota;
+
+      var seriesData = years.map(function(y) {
+        var found = wRows.filter(function(r) { return r.tahun === y; })[0];
+        return found ? Number(found[metrik].toFixed(2)) : 0;
+      });
+      trendSeries.push({ name: nama, data: seriesData });
+
+      var curr = wRows.filter(function(r) { return r.tahun === tahun; })[0] || { luasPanen: 0, produksi: 0, pvt: 0 };
+      var prev = wRows.filter(function(r) { return r.tahun === (tahun - 1); })[0];
+      var avg10 = wRows.reduce(function(s, r) { return s + r.produksi; }, 0) / wRows.length;
+      var share = totJatimTahun > 0 ? (curr.produksi / totJatimTahun) * 100 : 0;
+      var yoy = (prev && prev.produksi > 0) ? ((curr.produksi - prev.produksi) / prev.produksi) * 100 : null;
+      var yoyTxt = yoy === null ? '-' : ((yoy >= 0 ? '+' : '') + yoy.toFixed(1) + '%');
+      var yoyCls = yoy === null ? 'text-slate-400' : (yoy >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold');
+
+      barNames.push(nama);
+      barProd.push(Number(curr.produksi.toFixed(2)));
+      barLahan.push(Number(curr.luasPanen.toFixed(2)));
+
+      tbody.innerHTML +=
+        '<tr class="hover:bg-slate-50">' +
+          '<td class="p-2.5 border font-bold text-slate-800">' + nama + '</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(curr.luasPanen, isPohon ? 0 : 2) + '</td>' +
+          '<td class="p-2.5 border text-right font-semibold">' + fmtNum(curr.produksi) + '</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(curr.pvt) + '</td>' +
+          '<td class="p-2.5 border text-right">' + share.toFixed(1) + '%</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(avg10) + '</td>' +
+          '<td class="p-2.5 border text-right ' + yoyCls + '">' + yoyTxt + '</td>' +
+        '</tr>';
+    });
+
+    var optTrend = {
+      series: trendSeries,
+      chart: { height: 320, type: 'line', toolbar: { show: true } },
+      stroke: { width: 3, curve: 'smooth' },
+      colors: COMP_COLORS,
+      markers: { size: 4 },
+      xaxis: { categories: years },
+      yaxis: { labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: { shared: true, intersect: false }
+    };
+    if (chartCompWilTrend) chartCompWilTrend.destroy();
+    chartCompWilTrend = new ApexCharts(document.querySelector('#chartCompWilTrend'), optTrend);
+    chartCompWilTrend.render();
+
+    var optBar = {
+      series: [
+        { name: 'Produksi (Ku)', data: barProd },
+        { name: isPohon ? 'Pohon Menghasilkan' : 'Luas Panen (Ha)', data: barLahan }
+      ],
+      chart: { height: 320, type: 'bar', toolbar: { show: false } },
+      plotOptions: { bar: { borderRadius: 6, columnWidth: '55%' } },
+      colors: ['#0f766e', '#94a3b8'],
+      xaxis: { categories: barNames },
+      yaxis: { labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: { shared: true, intersect: false }
+    };
+    if (chartCompWilBar) chartCompWilBar.destroy();
+    chartCompWilBar = new ApexCharts(document.querySelector('#chartCompWilBar'), optBar);
+    chartCompWilBar.render();
+  }
+
+  function renderKomparasiKomoditas() {
+    var wil = document.getElementById('compKomWilayah').value;
+    var tahun = Number(document.getElementById('compKomTahun').value);
+    var wilSel = document.getElementById('compKomWilayah');
+    var wilText = wilSel.options[wilSel.selectedIndex].text;
+
+    var yearSet = {};
+    RAW_DATA.forEach(function(d) { yearSet[d.tahun] = true; });
+    var years = Object.keys(yearSet).map(Number).sort(function(a, b) { return a - b; });
+
+    document.getElementById('compKomTrendSub').innerText = 'Wilayah: ' + wilText + ' (Produksi dalam Kuintal)';
+    document.getElementById('compKomBarSub').innerText = 'Wilayah: ' + wilText + ' - Tahun ' + tahun;
+
+    var trendSeries = [];
+    var barVals = [];
+    var tbody = document.getElementById('compKomTableBody');
+    tbody.innerHTML = '';
+
+    KOM_LIST.forEach(function(kom) {
+      var subsetAll = RAW_DATA.filter(function(d) {
+        return d.komoditas === kom && (wil === 'ALL' || d.kode === wil);
+      });
+      var yearlyProd = years.map(function(y) {
+        var yrRows = subsetAll.filter(function(r) { return r.tahun === y; });
+        return Number(yrRows.reduce(function(s, r) { return s + r.produksi; }, 0).toFixed(2));
+      });
+      trendSeries.push({ name: kom, data: yearlyProd });
+
+      var currRows = subsetAll.filter(function(r) { return r.tahun === tahun; });
+      var prevRows = subsetAll.filter(function(r) { return r.tahun === (tahun - 1); });
+      var sat = currRows[0] ? currRows[0].satuanLahan : 'Ha';
+      var isPohon = sat === 'Pohon';
+
+      var lp = currRows.reduce(function(s, r) { return s + r.luasPanen; }, 0);
+      var pr = currRows.reduce(function(s, r) { return s + r.produksi; }, 0);
+      var pvt = lp > 0 ? pr / lp : 0;
+      var prevPr = prevRows.reduce(function(s, r) { return s + r.produksi; }, 0);
+      var avg10 = yearlyProd.reduce(function(s, v) { return s + v; }, 0) / years.length;
+      var yoy = prevPr > 0 ? ((pr - prevPr) / prevPr) * 100 : null;
+      var yoyTxt = yoy === null ? '-' : ((yoy >= 0 ? '+' : '') + yoy.toFixed(1) + '%');
+      var yoyCls = yoy === null ? 'text-slate-400' : (yoy >= 0 ? 'text-emerald-600 font-bold' : 'text-red-600 font-bold');
+
+      barVals.push(Number(pr.toFixed(2)));
+
+      tbody.innerHTML +=
+        '<tr class="hover:bg-slate-50">' +
+          '<td class="p-2.5 border font-bold"><span class="inline-block w-2.5 h-2.5 rounded-full mr-2" style="background:' + KOM_ACCENTS[kom] + '"></span>' + kom + '</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(lp, isPohon ? 0 : 2) + ' ' + sat + '</td>' +
+          '<td class="p-2.5 border text-right font-semibold">' + fmtNum(pr) + '</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(pvt) + ' Ku/' + sat + '</td>' +
+          '<td class="p-2.5 border text-right">' + fmtNum(avg10) + '</td>' +
+          '<td class="p-2.5 border text-right ' + yoyCls + '">' + yoyTxt + '</td>' +
+        '</tr>';
+    });
+
+    var komColors = KOM_LIST.map(function(k) { return KOM_ACCENTS[k]; });
+    var optTrend = {
+      series: trendSeries,
+      chart: { height: 320, type: 'line', toolbar: { show: true } },
+      stroke: { width: 3, curve: 'smooth' },
+      colors: komColors,
+      markers: { size: 4 },
+      xaxis: { categories: years },
+      yaxis: { labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: { shared: true, intersect: false }
+    };
+    if (chartCompKomTrend) chartCompKomTrend.destroy();
+    chartCompKomTrend = new ApexCharts(document.querySelector('#chartCompKomTrend'), optTrend);
+    chartCompKomTrend.render();
+
+    var optBar = {
+      series: [{ name: 'Produksi (Ku)', data: barVals }],
+      chart: { height: 320, type: 'bar', toolbar: { show: false } },
+      plotOptions: { bar: { distributed: true, borderRadius: 6, columnWidth: '50%' } },
+      colors: komColors,
+      legend: { show: false },
+      xaxis: { categories: KOM_LIST },
+      yaxis: { labels: { formatter: function(v) { return fmtNum(v, 0); } } },
+      tooltip: { y: { formatter: function(v) { return fmtNum(v, 2) + ' Ku'; } } }
+    };
+    if (chartCompKomBar) chartCompKomBar.destroy();
+    chartCompKomBar = new ApexCharts(document.querySelector('#chartCompKomBar'), optBar);
+    chartCompKomBar.render();
+  }
+
+  // 5. FORECASTING (SES)
+  function calcSES(values, alpha) {
+    var fitted = [values[0]];
+    for (var t = 1; t < values.length; t++) {
+      fitted.push(alpha * values[t - 1] + (1 - alpha) * fitted[t - 1]);
+    }
+    var nextForecast = alpha * values[values.length - 1] + (1 - alpha) * fitted[fitted.length - 1];
+    var sumSq = 0, sumAbsPct = 0, validPct = 0;
+    for (var t2 = 1; t2 < values.length; t2++) {
+      var err = values[t2] - fitted[t2];
+      sumSq += err * err;
+      if (values[t2] > 0) { sumAbsPct += Math.abs(err / values[t2]) * 100; validPct++; }
+    }
+    return {
+      fitted: fitted,
+      nextForecast: nextForecast,
+      rmse: Math.sqrt(sumSq / Math.max(values.length - 1, 1)),
+      mape: validPct > 0 ? sumAbsPct / validPct : 0
+    };
+  }
+
+  function renderForecast() {
+    var wil = document.getElementById('fcWilayah').value;
+    var metrik = document.getElementById('fcMetrik').value;
+    var autoAlpha = document.getElementById('fcAutoAlpha').checked;
+    var horizon = Number(document.getElementById('fcHorizon').value);
+
+    var yearSet = {};
+    RAW_DATA.forEach(function(d) { yearSet[d.tahun] = true; });
+    var years = Object.keys(yearSet).map(Number).sort(function(a, b) { return a - b; });
+
+    var actuals = years.map(function(y) {
+      var subset = RAW_DATA.filter(function(d) {
+        return d.komoditas === ACTIVE_KOMODITAS && d.tahun === y && (wil === 'ALL' || d.kode === wil);
+      });
+      if (metrik === 'pvt') {
+        var totL = subset.reduce(function(s, r) { return s + r.luasPanen; }, 0);
+        var totP = subset.reduce(function(s, r) { return s + r.produksi; }, 0);
+        return totL > 0 ? Number((totP / totL).toFixed(2)) : 0;
+      }
+      return Number(subset.reduce(function(s, r) { return s + r[metrik]; }, 0).toFixed(2));
+    });
+
+    var bestAlpha = Number(document.getElementById('fcAlpha').value);
+    if (autoAlpha) {
+      var minRmse = Infinity;
+      for (var a = 0.1; a <= 0.91; a += 0.05) {
+        var cand = Number(a.toFixed(2));
+        var res = calcSES(actuals, cand);
+        if (res.rmse < minRmse) { minRmse = res.rmse; bestAlpha = cand; }
+      }
+      document.getElementById('fcAlpha').value = bestAlpha;
+    }
+
+    document.getElementById('alphaVal').innerText = bestAlpha.toFixed(2);
+    var ses = calcSES(actuals, bestAlpha);
+    document.getElementById('fcResAlpha').innerText = bestAlpha.toFixed(2);
+    document.getElementById('fcResMape').innerText = ses.mape.toFixed(2) + '%';
+    document.getElementById('fcResRmse').innerText = fmtNum(ses.rmse, 2);
+    document.getElementById('fcResNext').innerText = fmtNum(ses.nextForecast, 2);
+
+    var wilSel = document.getElementById('fcWilayah');
+    var wilText = wilSel.options[wilSel.selectedIndex].text;
+    document.getElementById('fcChartSubtitle').innerText = ACTIVE_KOMODITAS + ' - ' + wilText + ' (Metrik: ' + metrik.toUpperCase() + ')';
+
+    var allYears = years.slice();
+    var lastYear = years[years.length - 1];
+    for (var h = 1; h <= horizon; h++) allYears.push(lastYear + h);
+
+    var sActual = actuals.concat(new Array(horizon).fill(null));
+    var sFitting = ses.fitted.map(function(v) { return Number(v.toFixed(2)); }).concat(new Array(horizon).fill(null));
+    var sPred = new Array(years.length - 1).fill(null);
+    sPred.push(actuals[actuals.length - 1]);
+    var sUpper = new Array(years.length).fill(null);
+    var sLower = new Array(years.length).fill(null);
+
+    for (var h2 = 1; h2 <= horizon; h2++) {
+      var margin = 1.96 * ses.rmse * Math.sqrt(1 + (h2 - 1) * bestAlpha * bestAlpha);
+      sPred.push(Number(ses.nextForecast.toFixed(2)));
+      sUpper.push(Number((ses.nextForecast + margin).toFixed(2)));
+      sLower.push(Number(Math.max(0, ses.nextForecast - margin).toFixed(2)));
+    }
+
+    var optFc = {
+      series: [
+        { name: 'Data Aktual', data: sActual },
+        { name: 'Fitting (SES)', data: sFitting },
+        { name: 'Prediksi (Forecast)', data: sPred },
+        { name: 'Batas Atas (95%)', data: sUpper },
+        { name: 'Batas Bawah (95%)', data: sLower }
+      ],
+      chart: { height: 370, type: 'line', toolbar: { show: true } },
+      stroke: { width: [3, 2.5, 3, 2, 2], dashArray: [0, 0, 6, 3, 3], curve: 'smooth' },
+      colors: ['#2563eb', '#f59e0b', '#10b981', '#ef4444', '#64748b'],
+      markers: { size: [4, 3, 4, 0, 0] },
+      xaxis: { categories: allYears },
+      yaxis: { labels: { formatter: function(v) { return v !== null ? fmtNum(v, 0) : ''; } } },
+      tooltip: { shared: true, intersect: false }
+    };
+    if (chartForecast) chartForecast.destroy();
+    chartForecast = new ApexCharts(document.querySelector('#chartForecast'), optFc);
+    chartForecast.render();
+
+    var tbody = document.getElementById('fcTableBody');
+    tbody.innerHTML = '';
+    allYears.forEach(function(yr, idx) {
+      var isFc = idx >= years.length;
+      tbody.innerHTML +=
+        '<tr class="' + (isFc ? 'bg-emerald-50 font-semibold' : 'hover:bg-slate-50') + '">' +
+          '<td class="p-2 border">' + yr + (isFc ? ' <span class="text-[10px] text-emerald-700">(Prediksi)</span>' : '') + '</td>' +
+          '<td class="p-2 border text-right">' + (sActual[idx] !== null ? fmtNum(sActual[idx]) : '-') + '</td>' +
+          '<td class="p-2 border text-right">' + (sFitting[idx] !== null ? fmtNum(sFitting[idx]) : '-') + '</td>' +
+          '<td class="p-2 border text-right">' + (isFc ? fmtNum(sPred[idx]) : '-') + '</td>' +
+          '<td class="p-2 border text-right">' + (sLower[idx] !== null ? fmtNum(sLower[idx]) : '-') + '</td>' +
+          '<td class="p-2 border text-right">' + (sUpper[idx] !== null ? fmtNum(sUpper[idx]) : '-') + '</td>' +
+        '</tr>';
+    });
+  }
+
+  // 6. LAPORAN 2 TAHUNAN
+  function renderLaporan() {
+    var tA = Number(document.getElementById('lapTahunA').value);
+    var tB = Number(document.getElementById('lapTahunB').value);
+    var dataA = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS && d.tahun === tA; });
+    var dataB = RAW_DATA.filter(function(d) { return d.komoditas === ACTIVE_KOMODITAS && d.tahun === tB; });
+    var mapB = {};
+    dataB.forEach(function(d) { mapB[d.kode] = d; });
+
+    var isCabai = ACTIVE_KOMODITAS.toLowerCase().indexOf('cabai') !== -1;
+    document.getElementById('lapJudul').innerText = isCabai
+      ? 'Laporan Produksi Cabai di Propinsi Jawa Timur'
+      : 'Laporan Produksi ' + ACTIVE_KOMODITAS + ' di Propinsi Jawa Timur';
+    document.getElementById('lapSubjudul').innerText = 'Komoditas: ' + ACTIVE_KOMODITAS + ' - Perbandingan Kinerja Tahun ' + tA + ' dan Tahun ' + tB;
+    document.getElementById('thTahunA').innerText = 'Tahun ' + tA;
+    document.getElementById('thTahunB').innerText = 'Tahun ' + tB;
+
+    var isPohon = dataA[0] && dataA[0].satuanLahan === 'Pohon';
+    var lbls = document.querySelectorAll('.lap-lahan-lbl');
+    for (var i = 0; i < lbls.length; i++) lbls[i].innerText = isPohon ? 'Pohon' : 'Luas Panen';
+
+    var tbody = document.getElementById('lapTableBody');
+    tbody.innerHTML = '';
+    lastLaporanRows = [];
+    var sumLpA = 0, sumPrA = 0, sumLpB = 0, sumPrB = 0;
+
+    dataA.slice().sort(function(a, b) { return a.kode.localeCompare(b.kode); }).forEach(function(rA, idx) {
+      var rB = mapB[rA.kode] || { luasPanen: 0, produksi: 0, pvt: 0 };
+      var dLp = rB.luasPanen - rA.luasPanen;
+      var dPr = rB.produksi - rA.produksi;
+      var dPvt = rB.pvt - rA.pvt;
+      var pLp = rA.luasPanen > 0 ? (dLp / rA.luasPanen) * 100 : 0;
+      var pPr = rA.produksi > 0 ? (dPr / rA.produksi) * 100 : 0;
+      var pPvt = rA.pvt > 0 ? (dPvt / rA.pvt) * 100 : 0;
+
+      sumLpA += rA.luasPanen; sumPrA += rA.produksi;
+      sumLpB += rB.luasPanen; sumPrB += rB.produksi;
+
+      lastLaporanRows.push([
+        idx + 1, rA.kabKota, rA.luasPanen, rA.produksi, rA.pvt,
+        rB.luasPanen, rB.produksi, rB.pvt,
+        dLp.toFixed(2), dPr.toFixed(2), dPvt.toFixed(2),
+        pLp.toFixed(2), pPr.toFixed(2), pPvt.toFixed(2)
+      ]);
+
+      function cls(v) { return v > 0 ? 'text-emerald-600' : (v < 0 ? 'text-red-600' : 'text-slate-500'); }
+      tbody.innerHTML +=
+        '<tr class="hover:bg-slate-50">' +
+          '<td class="p-1.5 border text-center">' + (idx + 1) + '</td>' +
+          '<td class="p-1.5 border font-medium">' + rA.kabKota + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rA.luasPanen) + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rA.produksi) + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rA.pvt) + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rB.luasPanen) + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rB.produksi) + '</td>' +
+          '<td class="p-1.5 border text-right">' + fmtNum(rB.pvt) + '</td>' +
+          '<td class="p-1.5 border text-right font-semibold ' + cls(dLp) + '">' + (dLp >= 0 ? '+' : '') + fmtNum(dLp) + '</td>' +
+          '<td class="p-1.5 border text-right font-semibold ' + cls(dPr) + '">' + (dPr >= 0 ? '+' : '') + fmtNum(dPr) + '</td>' +
+          '<td class="p-1.5 border text-right font-semibold ' + cls(dPvt) + '">' + (dPvt >= 0 ? '+' : '') + fmtNum(dPvt) + '</td>' +
+          '<td class="p-1.5 border text-right ' + cls(pLp) + '">' + pLp.toFixed(1) + '%</td>' +
+          '<td class="p-1.5 border text-right ' + cls(pPr) + '">' + pPr.toFixed(1) + '%</td>' +
+          '<td class="p-1.5 border text-right ' + cls(pPvt) + '">' + pPvt.toFixed(1) + '%</td>' +
+        '</tr>';
+    });
+
+    var pvtA = sumLpA > 0 ? sumPrA / sumLpA : 0;
+    var pvtB = sumLpB > 0 ? sumPrB / sumLpB : 0;
+    var tdLp = sumLpB - sumLpA, tdPr = sumPrB - sumPrA, tdPvt = pvtB - pvtA;
+    var tpLp = sumLpA > 0 ? (tdLp / sumLpA) * 100 : 0;
+    var tpPr = sumPrA > 0 ? (tdPr / sumPrA) * 100 : 0;
+    var tpPvt = pvtA > 0 ? (tdPvt / pvtA) * 100 : 0;
+
+    document.getElementById('lapTableFoot').innerHTML =
+      '<tr>' +
+        '<td colspan="2" class="p-2 border text-center">JAWA TIMUR (TOTAL)</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(sumLpA) + '</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(sumPrA) + '</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(pvtA) + '</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(sumLpB) + '</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(sumPrB) + '</td>' +
+        '<td class="p-2 border text-right">' + fmtNum(pvtB) + '</td>' +
+        '<td class="p-2 border text-right">' + (tdLp >= 0 ? '+' : '') + fmtNum(tdLp) + '</td>' +
+        '<td class="p-2 border text-right">' + (tdPr >= 0 ? '+' : '') + fmtNum(tdPr) + '</td>' +
+        '<td class="p-2 border text-right">' + (tdPvt >= 0 ? '+' : '') + fmtNum(tdPvt) + '</td>' +
+        '<td class="p-2 border text-right">' + tpLp.toFixed(1) + '%</td>' +
+        '<td class="p-2 border text-right">' + tpPr.toFixed(1) + '%</td>' +
+        '<td class="p-2 border text-right">' + tpPvt.toFixed(1) + '%</td>' +
+      '</tr>';
+  }
+
+  function exportLaporanCSV() {
+    var tA = document.getElementById('lapTahunA').value;
+    var tB = document.getElementById('lapTahunB').value;
+    var headers = ['No', 'Kabupaten/Kota', 'LP_' + tA, 'Prod_' + tA, 'PVT_' + tA, 'LP_' + tB, 'Prod_' + tB, 'PVT_' + tB, 'Selisih_LP', 'Selisih_Prod', 'Selisih_PVT', 'Persen_LP', 'Persen_Prod', 'Persen_PVT'];
+    var csv = [headers.join(',')].concat(lastLaporanRows.map(function(r) { return r.join(','); })).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Laporan_' + ACTIVE_KOMODITAS + '_' + tA + '_vs_' + tB + '.csv';
+    a.click();
+  }
+
+  // 7. MANAJEMEN USER (ADMIN)
+  function loadUsersTable() {
+    showLoader('Memuat daftar pegawai...');
+    google.script.run
+      .withSuccessHandler(function(users) {
+        CACHED_USERS = users || [];
+        var tbody = document.getElementById('usersTableBody');
+        tbody.innerHTML = '';
+        CACHED_USERS.forEach(function(u, idx) {
+          var akses = [
+            u.aksesDashboard ? 'Dash, Clus & Komp' : '',
+            u.aksesForecasting ? 'Forecast' : '',
+            u.aksesLaporan ? 'Laporan' : ''
+          ].filter(Boolean).join(', ');
+          var badgeCls = u.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700';
+          var delBtn = u.username.toLowerCase() !== 'admin'
+            ? '<button type="button" onclick="removeUser(' + idx + ')" class="px-2 py-1 bg-red-50 text-red-600 rounded font-semibold">Hapus</button>'
+            : '';
+          tbody.innerHTML +=
+            '<tr class="hover:bg-slate-50">' +
+              '<td class="p-2 border font-bold">' + u.username + '</td>' +
+              '<td class="p-2 border">' + u.nama + '</td>' +
+              '<td class="p-2 border">' + u.role + '</td>' +
+              '<td class="p-2 border text-center">' + akses + '</td>' +
+              '<td class="p-2 border text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + badgeCls + '">' + u.status + '</span></td>' +
+              '<td class="p-2 border text-center space-x-1">' +
+                '<button type="button" onclick="editUser(' + idx + ')" class="px-2 py-1 bg-blue-50 text-blue-600 rounded font-semibold">Edit</button>' +
+                delBtn +
+              '</td>' +
+            '</tr>';
+        });
+        hideLoader();
+      })
+      .withFailureHandler(function(err) { hideLoader(); alert('Error: ' + err.message); })
+      .getAllUsers();
+  }
+
+  function editUser(idx) {
+    var u = CACHED_USERS[idx];
+    if (!u) return;
+    document.getElementById('uUsername').value = u.username;
+    document.getElementById('uPassword').value = u.password;
+    document.getElementById('uNama').value = u.nama;
+    document.getElementById('uRole').value = u.role;
+    document.getElementById('uStatus').value = u.status;
+    document.getElementById('uAksesDash').checked = u.aksesDashboard;
+    document.getElementById('uAksesFc').checked = u.aksesForecasting;
+    document.getElementById('uAksesLap').checked = u.aksesLaporan;
+  }
+
+  function resetUserForm() {
+    document.getElementById('uUsername').value = '';
+    document.getElementById('uPassword').value = '';
+    document.getElementById('uNama').value = '';
+    document.getElementById('uRole').value = 'Analis';
+    document.getElementById('uStatus').value = 'Aktif';
+    document.getElementById('uAksesDash').checked = true;
+    document.getElementById('uAksesFc').checked = true;
+    document.getElementById('uAksesLap').checked = true;
+  }
+
+  function handleSaveUser() {
+    var u = document.getElementById('uUsername').value.trim();
+    var p = document.getElementById('uPassword').value.trim();
+    var n = document.getElementById('uNama').value.trim();
+    if (!u || !p || !n) { alert('Username, Password, dan Nama Lengkap wajib diisi!'); return; }
+    var payload = {
+      username: u, password: p, nama: n,
+      role: document.getElementById('uRole').value,
+      status: document.getElementById('uStatus').value,
+      aksesDashboard: document.getElementById('uAksesDash').checked,
+      aksesForecasting: document.getElementById('uAksesFc').checked,
+      aksesLaporan: document.getElementById('uAksesLap').checked
+    };
+    showLoader('Menyimpan data pegawai...');
+    google.script.run
+      .withSuccessHandler(function(res) { alert(res.message); resetUserForm(); loadUsersTable(); })
+      .withFailureHandler(function(err) { hideLoader(); alert('Error: ' + err.message); })
+      .saveUser(payload);
+  }
+
+  function removeUser(idx) {
+    var u = CACHED_USERS[idx];
+    if (!u || !confirm('Hapus user "' + u.username + '"?')) return;
+    showLoader('Menghapus user...');
+    google.script.run
+      .withSuccessHandler(function(res) { alert(res.message); loadUsersTable(); })
+      .withFailureHandler(function(err) { hideLoader(); alert('Error: ' + err.message); })
+      .deleteUser(u.username);
+  }
+  // 8. KIRIM ALERT TELEGRAM
+  function kirimAlertTelegram() {
+    var tahun = Number(document.getElementById('dashTahun').value);
+    var pengirim = CURRENT_USER ? CURRENT_USER.nama : 'Admin';
+    if (!confirm('Kirim Alert Telegram untuk ' + ACTIVE_KOMODITAS + ' Tahun ' + tahun + ' (wilayah di atas rata-rata Prov. Jatim)?')) {
+      return;
+    }
+    showLoader('Mengirim Alert ke Telegram...');
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoader();
+        alert(res ? res.message : 'Tidak ada respons dari server.');
+      })
+      .withFailureHandler(function(err) {
+        hideLoader();
+        alert('Gagal mengirim alert: ' + err.message);
+      })
+      .sendTelegramAlert(ACTIVE_KOMODITAS, tahun, pengirim);
+  }
+</script>
+</body>
+</html>
