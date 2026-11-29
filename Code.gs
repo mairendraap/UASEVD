@@ -30,7 +30,7 @@ const CONFIG = {
   // Dashboard Configuration
   dashboardSheetName: "Dashboard_UASEVD",
   provinceName: "Jatim", // Jawa Timur
-  spreadsheetId: "127JhkMwES1lanxvt_AK90dCrV8Sqt5Du2MFpSZbmFr0", // GID: 1314014339
+  spreadsheetId: "11nsy5xo1YvSsenGDYS0GfHLabVJvZL8VYRwg4eXDxLE", // GID: 1314014339 - Spreadsheet milik pengguna
   
   // Alert Thresholds (percentage of average production)
   alertThresholds: {
