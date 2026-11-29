@@ -244,85 +244,105 @@ function loginCheck(username, password) {
  * @returns {string} HTML content
  */
 function createMainPage() {
-  // Ambil data dashboard
-  const ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
-  const sheet = ss.getSheetByName(CONFIG.dashboardSheetName);
+  // Ambil spreadsheet - coba by ID terlebih dahulu, kalau gagal buat baru
+  let ss;
+  try {
+    ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
+  } catch (e) {
+    // Jika gagal (tidak punya akses), buat spreadsheet baru
+    ss = SpreadsheetApp.create("UASEVD Dashboard - " + new Date().getFullYear());
+    Logger.log("📊 Membuat spreadsheet baru karena tidak bisa mengakses ID yang ada: " + e.message);
+  }
   
+  // Pastikan ss tidak null
+  if (!ss) {
+    ss = SpreadsheetApp.getActiveSpreadsheet();
+  }
+  
+  const sheetName = CONFIG.dashboardSheetName;
+  
+  // Cek apakah sheet sudah ada
+  let sheet = ss.getSheetByName(sheetName);
+  if (!sheet) {
+    // Sheet belum ada, buat baru
+    sheet = ss.insertSheet(sheetName);
+    Logger.log("📊 Sheet baru dibuat: " + sheetName);
+  }
+  
+  // Ambil data dari sheet
   let tableHTML = '';
   let chartInfo = '';
   let avgData = '';
   
-  if (sheet) {
-    const lastRow = sheet.getLastRow();
-    const lastCol = sheet.getLastColumn();
+  const lastRow = sheet.getLastRow();
+  const lastCol = sheet.getLastColumn();
+  
+  if (lastRow > 1) {
+    const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
+    const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
     
-    if (lastRow > 1) {
-      const data = sheet.getRange(2, 1, lastRow - 1, lastCol).getValues();
-      const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-      
-      // Buat tabel statistik
-      let totalRows = data.length;
-      let cabaiSum = 0, jerukSum = 0, bawangSum = 0;
-      
-      data.forEach(row => {
-        if (row[1] && !isNaN(row[1])) cabaiSum += row[1];
-        if (row[2] && !isNaN(row[2])) jerukSum += row[2];
-        if (row[3] && !isNaN(row[3])) bawangSum += row[3];
-      });
-      
-      const avgCabai = totalRows > 0 ? (cabaiSum / totalRows).toFixed(0) : 0;
-      const avgJeruk = totalRows > 0 ? (jerukSum / totalRows).toFixed(0) : 0;
-      const avgBawang = totalRows > 0 ? (bawangSum / totalRows).toFixed(0) : 0;
-      
-      tableHTML = `
-        <div style="background: white; padding: 20px; border-radius: 8; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
-          <h3 style="margin-bottom: 15px; color: #555;">📊 Statistik Produksi Jawa Timur</h3>
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
-            <div style="background: #e8f5e9; padding: 15px; border-radius: 8; text-align: center;">
-              <div style="font-size: 24px; font-weight: bold; color: #2e7d32;">${totalRows}</div>
-              <div>Total Tahun Data</div>
-            </div>
-            <div style="background: #e3f2fd; padding: 15px; border-radius: 8; text-align: center;">
-              <div style="font-size: 24px; font-weight: bold; color: #1565c0;">${avgCabai}</div>
-              <div>Rata-Rata Cabai Rawit</div>
-            </div>
-            <div style="background: #fff3e0; padding: 15px; border-radius: 8; text-align: center;">
-              <div style="font-size: 24px; font-weight: bold; color: #fb8c00;">${avgJeruk}</div>
-              <div>Rata-Rata Jeruk Siam</div>
-            </div>
-            <div style="background: #ffebee; padding: 15px; border-radius: 8; text-align: center;">
-              <div style="font-size: 24px; font-weight: bold; color: #c62828;">${avgBawang}</div>
-              <div>Rata-Rata Bawang Merah</div>
-            </div>
+    // Buat tabel statistik
+    let totalRows = data.length;
+    let cabaiSum = 0, jerukSum = 0, bawangSum = 0;
+    
+    data.forEach(row => {
+      if (row[1] && !isNaN(row[1])) cabaiSum += row[1];
+      if (row[2] && !isNaN(row[2])) jerukSum += row[2];
+      if (row[3] && !isNaN(row[3])) bawangSum += row[3];
+    });
+    
+    const avgCabai = totalRows > 0 ? (cabaiSum / totalRows).toFixed(0) : 0;
+    const avgJeruk = totalRows > 0 ? (jerukSum / totalRows).toFixed(0) : 0;
+    const avgBawang = totalRows > 0 ? (bawangSum / totalRows).toFixed(0) : 0;
+    
+    tableHTML = `
+      <div style="background: white; padding: 20px; border-radius: 8; margin-bottom: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+        <h3 style="margin-bottom: 15px; color: #555;">📊 Statistik Produksi Jawa Timur</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 15px;">
+          <div style="background: #e8f5e9; padding: 15px; border-radius: 8; text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #2e7d32;">${totalRows}</div>
+            <div>Total Tahun Data</div>
+          </div>
+          <div style="background: #e3f2fd; padding: 15px; border-radius: 8; text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #1565c0;">${avgCabai}</div>
+            <div>Rata-Rata Cabai Rawit</div>
+          </div>
+          <div style="background: #fff3e0; padding: 15px; border-radius: 8; text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #fb8c00;">${avgJeruk}</div>
+            <div>Rata-Rata Jeruk Siam</div>
+          </div>
+          <div style="background: #ffebee; padding: 15px; border-radius: 8; text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #c62828;">${avgBawang}</div>
+            <div>Rata-Rata Bawang Merah</div>
           </div>
         </div>
-      `;
-      
-      // Info alert status
-      const alerts = analyzeProductionData([
-        { nama: "Test", data: data.map(r => ({
-          tahun: r[0] || 2020,
-          produksi: r[1] || 0,
-          sumber: "Dashboard"
-        })) }
-      ]);
-      
-      let alertHTML = '';
-      if (alerts.length > 0) {
-        alerts.forEach(a => {
-          alertHTML += `<div style="background: #ffeef0; padding: 10px; border-radius: 6; margin: 8px 0; border-left: 4px solid #e74c3c;">
-            <strong>${a.level === 'warning' ? '⚠️' : 'ℹ️'} ${a.tipe}</strong>: ${a.msg}
-          </div>`;
-        });
-      } else {
-        alertHTML = `<div style="background: #e8f5e9; padding: 10px; border-radius: 6; margin: 8px 0; border-left: 4px solid #2ecc71;">
-          ✅ Semua komoditas produksi dalam batas normal
+      </div>
+    `;
+    
+    // Info alert status
+    const alerts = analyzeProductionData([
+      { nama: "Test", data: data.map(r => ({
+        tahun: r[0] || 2020,
+        produksi: r[1] || 0,
+        sumber: "Dashboard"
+      })) }
+    ]);
+    
+    let alertHTML = '';
+    if (alerts.length > 0) {
+      alerts.forEach(a => {
+        alertHTML += `<div style="background: #ffeef0; padding: 10px; border-radius: 6; margin: 8px 0; border-left: 4px solid #e74c3c;">
+          <strong>${a.level === 'warning' ? '⚠️' : 'ℹ️'} ${a.tipe}</strong>: ${a.msg}
         </div>`;
-      }
-      
-      chartInfo = `<p style="color: #666; font-size: 12px; margin-top: 15px;">Data terakhir diupdate: ${new Date().toLocaleDateString('id-ID')}</p>`;
-      avgData = `<p style="color: #666; font-size: 12px;">Total ${totalRows} periode data diproses untuk menghitung rata-rata.</p>`;
+      });
+    } else {
+      alertHTML = `<div style="background: #e8f5e9; padding: 10px; border-radius: 6; margin: 8px 0; border-left: 4px solid #2ecc71;">
+        ✅ Semua komoditas produksi dalam batas normal
+      </div>`;
     }
+    
+    chartInfo = `<p style="color: #666; font-size: 12px; margin-top: 15px;">Data terakhir diupdate: ${new Date().toLocaleDateString('id-ID')}</p>`;
+    avgData = `<p style="color: #666; font-size: 12px;">Total ${totalRows} periode data diproses untuk menghitung rata-rata.</p>`;
   }
   
   return HtmlService.createHtmlOutput(`
@@ -360,7 +380,7 @@ function createMainPage() {
       padding: 25px; 
       border-radius: 10px; 
       margin-bottom: 20px; 
-      box-shadow: 0 4px 6xgra(0,0,0,0.05);
+      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
     }
     .card h3 { color: #555; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
     .stat-card { 
@@ -455,7 +475,74 @@ function initializeUASEVDProject() {
     
     if (productionData && productionData.length > 0) {
       // Step 2: Buat dashboard di Google Sheets
-      const sheet = createDashboardSheet(productionData);
+      const ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
+      const sheetName = CONFIG.dashboardSheetName;
+      
+      // Cek atau buat sheet dashboard
+      let sheet = ss.getSheetByName(sheetName);
+      if (!sheet) {
+        sheet = ss.insertSheet(sheetName);
+        Logger.log("📊 Sheet baru dibuat: " + sheetName);
+      }
+      
+      // Hapus data lama jika ada (opsional)
+      sheet.clear();
+      
+      // Tulis header
+      sheet.getRange(1, 1, 1, 4).setValues([["Tahun", "Cabai Rawit (kg)", "Jeruk Siam (kg)", "Bawang Merah (kg)"]]);
+      
+      // Gabungkan semua data dan buat tabel
+      let allRows = [];
+      productionData.forEach(pd => {
+        allRows = allRows.concat(pd.data);
+      });
+      
+      // Sort by tahun
+      allRows.sort((a, b) => a.tahun - b.tahun);
+      
+      // Group data by year and collect per commodity
+      const years = [...new Set(allRows.map(r => r.tahun))];
+      const dataByYear = {};
+      
+      years.forEach(y => {
+        dataByYear[y] = { tahun: y, cabaiRawit: 0, jerukSiam: 0, bawangMerah: 0, count: 0 };
+      });
+      
+      allRows.forEach(row => {
+        const y = row.tahun;
+        if (dataByYear[y]) {
+          if (row.sumber && row.sumber.includes("Cabai")) {
+            dataByYear[y].cabaiRawit += row.produksi;
+          } else if (row.sumber && row.sumber.includes("Jeruk")) {
+            dataByYear[y].jerukSiam += row.produksi;
+          } else if (row.sumber && row.sumber.includes("Bawang")) {
+            dataByYear[y].bawangMerah += row.produksi;
+          }
+          dataByYear[y].count++;
+        }
+      });
+      
+      // Tulis data ke sheet
+      const rowData = years.map(y => [
+        y,
+        Math.round(dataByYear[y].cabaiRawit / dataByYear[y].count || 0),
+        Math.round(dataByYear[y].jerukSiam / dataByYear[y].count || 0),
+        Math.round(dataByYear[y].bawangMerah / dataByYear[y].count || 0)
+      ]);
+      
+      sheet.getRange(2, 1, rowData.length, 4).setValues(rowData);
+      
+      // Buat chart
+      createDashboardChart(sheet, rowData);
+      
+      // Set width column
+      sheet.setColumnWidth(1, 120);
+      sheet.setColumnWidth(2, 200);
+      sheet.setColumnWidth(3, 200);
+      sheet.setColumnWidth(4, 200);
+      
+      // Add conditional formatting for alerts
+      addConditionalFormatting(sheet, rowData);
       
       // Step 3: Analisis data dan buat alert
       const alerts = analyzeProductionData(productionData);
@@ -475,6 +562,7 @@ function initializeUASEVDProject() {
       return "⚠️ Tidak ada data produksi yang ditemukan. Periksa URL file Excel.";
     }
   } catch (error) {
+    Logger.log("❌ Error initializeUASEVDProject: " + error.message);
     return "❌ Error: " + error.message;
   }
 }
@@ -548,104 +636,6 @@ function parseExcelContent(content, fileName) {
 }
 
 /**
- * Buat lembar dashboard di Google Sheets
- */
-function createDashboardSheet(productionData) {
-  let ss;
-  
-  // Coba buka spreadsheet berdasarkan ID jika tersedia
-  if (CONFIG.spreadsheetId) {
-    try {
-      ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
-      Logger.log("📊 Menggunakan spreadsheet yang sudah ada ID: " + CONFIG.spreadsheetId);
-    } catch (e) {
-      Logger.log("⚠️ Tidak dapat membuka spreadsheet ID, membuat baru: " + e.message);
-      ss = SpreadsheetApp.create("UASEVD Dashboard - " + new Date().getFullYear());
-    }
-  } else {
-    ss = SpreadsheetApp.create("UASEVD Dashboard - " + new Date().getFullYear());
-    Logger.log("📊 Spreading Baru dibuat: " + ss.getName());
-  }
-  
-  // Cek apakah sheet dashboard sudah ada di spreadsheet
-  let existingSheets = ss.getSheets().map(s => s.getName());
-  
-  if (!existingSheets.includes(CONFIG.dashboardSheetName)) {
-    // Sheet belum ada, buat baru
-  }
-  
-  // Hapus sheet default jika ada
-  ss.getSheets().forEach(sheet => {
-    if (sheet.getName() !== CONFIG.dashboardSheetName) {
-      sheet.remove();
-    }
-  });
-  
-  // Buat sheet dashboard
-  const dashboardSheet = ss.getActiveSheet() || ss.insertSheet(CONFIG.dashboardSheetName);
-  dashboardSheet.setTitle(CONFIG.dashboardSheetName);
-  
-  // Gabungkan semua data dan buat tabel
-  let allRows = [];
-  productionData.forEach(pd => {
-    allRows = allRows.concat(pd.data);
-  });
-  
-  // Sort by tahun
-  allRows.sort((a, b) => a.tahun - b.tahun);
-  
-  // Tulis header
-  dashboardSheet.getRange(1, 1, 1, 4).setValues([["Tahun", "Cabai Rawit (kg)", "Jeruk Siam (kg)", "Bawang Merah (kg)"]]);
-  
-  // Group data by year and collect per commodity
-  const years = [...new Set(allRows.map(r => r.tahun))];
-  const dataByYear = {};
-  
-  years.forEach(y => {
-    dataByYear[y] = { tahun: y, cabaiRawit: 0, jerukSiam: 0, bawangMerah: 0, count: 0 };
-  });
-  
-  allRows.forEach(row => {
-    const y = row.tahun;
-    if (dataByYear[y]) {
-      if (row.sumber && row.sumber.includes("Cabai")) {
-        dataByYear[y].cabaiRawit += row.produksi;
-      } else if (row.sumber && row.sumber.includes("Jeruk")) {
-        dataByYear[y].jerukSiam += row.produksi;
-      } else if (row.sumber && row.sumber.includes("Bawang")) {
-        dataByYear[y].bawangMerah += row.produksi;
-      }
-      dataByYear[y].count++;
-    }
-  });
-  
-  // Tulis data ke sheet
-  const rowData = years.map(y => [
-    y,
-    Math.round(dataByYear[y].cabaiRawit / dataByYear[y].count || 0),
-    Math.round(dataByYear[y].jerukSiam / dataByYear[y].count || 0),
-    Math.round(dataByYear[y].bawangMerah / dataByYear[y].count || 0)
-  ]);
-  
-  dashboardSheet.getRange(2, 1, rowData.length, 4).setValues(rowData);
-  
-  // Buat chart
-  createDashboardChart(dashboardSheet, rowData);
-  
-  // Set width column
-  dashboardSheet.setColumnWidth(1, 120);
-  dashboardSheet.setColumnWidth(2, 200);
-  dashboardSheet.setColumnWidth(3, 200);
-  dashboardSheet.setColumnWidth(4, 200);
-  
-  // Add conditional formatting for alerts
-  addConditionalFormatting(dashboardSheet, rowData);
-  
-  Logger.log("📈 Dashboard sheet created with " + years.length + " years of data");
-  return ss;
-}
-
-/**
  * Buat chart visual di dashboard sheet
  */
 function createDashboardChart(sheet, rowData) {
@@ -696,6 +686,11 @@ function addConditionalFormatting(sheet, rowData) {
 function analyzeProductionData(productionData) {
   const alerts = [];
   
+  // Pastikan productionData adalah array
+  if (!productionData || !Array.isArray(productionData)) {
+    return alerts;
+  }
+  
   // Hitung rata-rata per komoditas untuk seluruh periode
   const avgProduksi = {
     cabaiRawit: 0,
@@ -707,7 +702,13 @@ function analyzeProductionData(productionData) {
   let count = 0;
   
   productionData.forEach(pd => {
+    // Pastikan pd.data adalah array
+    if (!pd.data || !Array.isArray(pd.data)) return;
+    
     pd.data.forEach(row => {
+      // Pastikan row memiliki property sumber dan produksi
+      if (!row || !row.sumber || !row.produksi) return;
+      
       if (row.sumber && row.sumber.includes("Cabai")) {
         avgProduksi.cabaiRawit += row.produksi;
       } else if (row.sumber && row.sumber.includes("Jeruk")) {
