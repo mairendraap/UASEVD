@@ -19,6 +19,7 @@ const CONFIG = {
   
   // Excel File URLs - DITAMBAH OLEH USER
   // Format: { nama: "display_name", url: "direct_download_or_access_url" }
+  // USERHARUS: Pastikan 4 URL ini bisa diakses dan berisi data numerik tahun-tahun
   excelFiles: [
     { nama: "LPPV Cabai Rawit Kab Kota 2016-2025 ATAP Horti",      url: "https://docs.google.com/spreadsheets/d/1WwaNV8PNNn_mAZVGRZxdJCPVbIYV9S8-/export?format=xlsx&ouid=110262928121580352163&rtpof=true&sd=true" },
     { nama: "LPPV Jeruk Siam Kab Kota 2016_2025 ATAP Horti",       url: "https://docs.google.com/spreadsheets/d/199HmFPuhuYhcj7pVoMZVmrTM2ftGfSNV/export?format=xlsx&ouid=110262928121580352163&rtpof=true&sd=true" },
@@ -380,7 +381,7 @@ function createMainPage() {
       padding: 25px; 
       border-radius: 10px; 
       margin-bottom: 20px; 
-      box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+      box-shadow: 0 4px 6xgra(0,0,0,0.05);
     }
     .card h3 { color: #555; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
     .stat-card { 
@@ -473,6 +474,7 @@ function initializeUASEVDProject() {
     // Step 1: Ambil data dari Excel files
     const productionData = fetchProductionData();
     
+    // Cek jika ada data
     if (productionData && productionData.length > 0) {
       // Step 2: Buat dashboard di Google Sheets
       const ss = SpreadsheetApp.openById(CONFIG.spreadsheetId);
@@ -481,6 +483,7 @@ function initializeUASEVDProject() {
       // Cek atau buat sheet dashboard
       let sheet = ss.getSheetByName(sheetName);
       if (!sheet) {
+        // Sheet belum ada, buat baru
         sheet = ss.insertSheet(sheetName);
         Logger.log("📊 Sheet baru dibuat: " + sheetName);
       }
@@ -520,7 +523,7 @@ function initializeUASEVDProject() {
           }
           dataByYear[y].count++;
         }
-      });
+      );
       
       // Tulis data ke sheet
       const rowData = years.map(y => [
@@ -559,7 +562,8 @@ function initializeUASEVDProject() {
              "🔔 " + alerts.length + " alert dikirim ke Telegram\n" +
              "📝 Tutorial Word dibuat";
     } else {
-      return "⚠️ Tidak ada data produksi yang ditemukan. Periksa URL file Excel.";
+      // Jika tidak ada data dari Excel, tampilkan pesan yang jelas
+      return "⚠️ Tidak ada data produksi yang ditemukan. Periksa:\n1. Pastikan 4 URL file Excel benar dan bisa diakses\n2. File Excel berisi data produksi tahunan 2016-2025\n3. Pastikan URL tidak memerlukan login khusus";
     }
   } catch (error) {
     Logger.log("❌ Error initializeUASEVDProject: " + error.message);
@@ -587,16 +591,27 @@ function fetchProductionData() {
       
       const content = response.getContentText();
       
-      if (content && content.length > 0) {
-        const parsed = parseExcelContent(content, file.nama);
-        if (parsed && parsed.dataPoints > 0) {
-          data.push({
-            nama: file.nama,
-            data: parsed.rows,
-            sumber: file.url
-          });
-          Logger.log(`✅ Berhasil load: ${file.nama} - ${parsed.dataPoints} data points`);
-        }
+      // Cek apakah konten kosong
+      if (!content || content.length === 0) {
+        Logger.log(`⚠️ File kosong: ${file.nama}`);
+        continue;
+      }
+      
+      // Coba parse sebagai text pertama kalinya
+      const parsed = parseExcelContent(content, file.nama);
+      
+      // Jika parse berhasil dan punya data, gunakan
+      if (parsed && parsed.dataPoints > 0) {
+        data.push({
+          nama: file.nama,
+          data: parsed.rows,
+          sumber: file.url
+        });
+        Logger.log(`✅ Berhasil load: ${file.nama} - ${parsed.dataPoints} data points`);
+      } else {
+        // Jika parse gagal, log info untuk debugging
+        Logger.log(`⚠️ Tidak bisa parse data dari: ${file.nama}`);
+        Logger.log(`   Konten pertama: ${content.substring(0, 100)}`);
       }
     } catch (e) {
       Logger.log(`❌ Gagal load ${file.nama}: ${e.message}`);
@@ -608,6 +623,7 @@ function fetchProductionData() {
 
 /**
  * Parsing konten Excel - ekstrak data numerik
+ * Fungsi ini mencoba mengekstrak tahun dan produksi dari konten teks Excel
  */
 function parseExcelContent(content, fileName) {
   const lines = content.split('\n');
@@ -615,10 +631,13 @@ function parseExcelContent(content, fileName) {
   let dataPoints = 0;
   
   for (const line of lines) {
+    // Cari pola tahun di setiap baris
     const yearMatch = line.match(/(\d{4})/g);
     if (yearMatch) {
+      // Cari angka di baris tersebut
       const numbers = line.match(/[\d,.]+/g);
       if (numbers && numbers.length >= 2) {
+        // Ekstrak angka pertama yang jelas sebagai produksi
         const prodVal = parseFloat(numbers[0].replace(/[.,]/g, '').replace(/[^\d]/g, ''));
         if (!isNaN(prodVal) && prodVal > 0) {
           rows.push({
@@ -632,6 +651,7 @@ function parseExcelContent(content, fileName) {
     }
   }
   
+  // Return objek dengan dataPoints dan rows
   return { rows, dataPoints };
 }
 
@@ -640,6 +660,12 @@ function parseExcelContent(content, fileName) {
  */
 function createDashboardChart(sheet, rowData) {
   try {
+    // Cek jika rowData valid
+    if (!rowData || rowData.length === 0) {
+      Logger.log("⚠️ Tidak ada data untuk chart");
+      return;
+    }
+    
     const chart = sheet.newChart()
       .setChartType(Charts.ChartType.LINE)
       .addRange(sheet.getRange(1, 1, rowData.length + 1, 4))
@@ -682,6 +708,7 @@ function addConditionalFormatting(sheet, rowData) {
 
 /**
  * Analisis data produksi dan tentukan alert
+ * Fungsi ini sekarang lebih robust terhadap data yang tidak lengkap
  */
 function analyzeProductionData(productionData) {
   const alerts = [];
@@ -707,7 +734,7 @@ function analyzeProductionData(productionData) {
     
     pd.data.forEach(row => {
       // Pastikan row memiliki property sumber dan produksi
-      if (!row || !row.sumber || !row.produksi) return;
+      if (!row || !row.sumber || isNaN(row.produksi)) return;
       
       if (row.sumber && row.sumber.includes("Cabai")) {
         avgProduksi.cabaiRawit += row.produksi;
